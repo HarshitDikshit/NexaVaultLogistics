@@ -1,1283 +1,1175 @@
-import React, { useState, useEffect, useMemo } from 'react';
-import { 
-  Truck, Shield, Lock, Unlock, Search, Plus, Trash2, Edit3, 
-  FileText, BarChart3, Settings, AlertCircle, CheckCircle2, 
-  Clock, MapPin, DollarSign, Calculator, Send, Download, 
-  User, Key, LogOut, ArrowRight, RefreshCw, ChevronRight, 
-  Layers, Database, FileSpreadsheet, Activity, UserCheck, ShieldAlert,
-  Calendar, Phone, Mail, Package, Sparkles
-} from 'lucide-react';
-import { 
-  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, 
-  ResponsiveContainer, PieChart, Pie, Cell, Legend 
-} from 'recharts';
+import React, { useEffect, useMemo, useState } from "react";
+import heroBg from "./assets/hero.png";
 
-const DEFAULT_PIN = "1234";
+const STORAGE_KEY = "nvl_tms_v1";
+const AUTH_KEY = "nvl_staff_session_v1";
+const USERS_KEY = "nvl_org_users_v1";
+const ORG_DOMAIN = "@nexavaultlogistics.com";
+const WHATSAPP_NUMBER = "919289302010";
 
-const INITIAL_TRIPS = [
-  { id: "NVL-98234", vehicleNo: "MH-12-PQ-8890", driver: "Rajesh Kumar", phone: "+91 98765 43210", origin: "Mumbai Port", destination: "Delhi NCR Hub", status: "On Trip", type: "Regular", cargo: "Electronics", estDelivery: "2026-09-29", progress: 65, cost: 48000 },
-  { id: "NVL-77120", vehicleNo: "KA-01-AB-1234", driver: "Suresh Patil", phone: "+91 98123 45678", origin: "Bengaluru Tech Park", destination: "Hyderabad Hub", status: "Waiting for Loading", type: "Adhoc", cargo: "Pharma Supplies", estDelivery: "2026-09-30", progress: 10, cost: 22000 },
-  { id: "NVL-33419", vehicleNo: "GJ-06-ZZ-9911", driver: "Amit Sharma", phone: "+91 97654 32109", origin: "Ahmedabad ICD", destination: "Jawaharlal Nehru Port", status: "Waiting for Unloading", type: "Regular", cargo: "Textiles", estDelivery: "2026-09-28", progress: 90, cost: 31000 },
-  { id: "NVL-55201", vehicleNo: "TN-09-XY-5544", driver: "M. Murugan", phone: "+91 99887 76655", origin: "Chennai Port", destination: "Bengaluru ICD", status: "Empty", type: "Regular", cargo: "None (Empty Container)", estDelivery: "2026-09-28", progress: 100, cost: 15000 },
-  { id: "NVL-10982", vehicleNo: "DL-01-AX-4433", driver: "Vikram Singh", phone: "+91 91234 56789", origin: "Kolkata Port", destination: "Patna Terminal", status: "Driver Unavailable", type: "Adhoc", cargo: "Machinery", estDelivery: "2026-10-02", progress: 0, cost: 52000 },
-  { id: "NVL-44901", vehicleNo: "HR-55-CC-8765", driver: "Harpreet Singh", phone: "+91 93456 78901", origin: "Jaipur Depot", destination: "Ludhiana Cargo Hub", status: "Accident/Breakdown", type: "Adhoc", cargo: "Auto Components", estDelivery: "Delayed", progress: 40, cost: 29000 },
+const EMPTY_STATE = {
+  fleets: [],
+  clients: [],
+  locations: [],
+  trips: [],
+};
+
+const CLIENTS_LIST = [
+  { name: "DHL", logo: "dhl.png", accent: "#D40511", bg: "#FFCC00" },
+  { name: "Shadowfax", logo: "shadowfax.png", accent: "#0F172A", bg: "#E2E8F0" },
+  { name: "Flipkart", logo: "flipkart.png", accent: "#2874F0", bg: "#DBEAFE" },
+  { name: "City Mall", logo: "citymall.png", accent: "#B91C1C", bg: "#FEE2E2" },
+  { name: "Motherson Sumi", logo: "motherson.png", accent: "#991B1B", bg: "#FEE2E2" },
+  { name: "Delhivery", logo: "delhivery.png", accent: "#111827", bg: "#F3F4F6" },
+  { name: "TVS Supply Chain", logo: "tvs.png", accent: "#1D4ED8", bg: "#DBEAFE" },
 ];
 
-const INITIAL_INVOICES = [
-  { id: "INV-2026-001", tripId: "NVL-98234", client: "Acro Tech Solutions", amount: 56640, gstAmount: 8640, status: "Paid", date: "2026-09-20", detention: 2000, tolls: 1600 },
-  { id: "INV-2026-002", tripId: "NVL-33419", client: "Vibrant Fabrics Ltd", amount: 36580, gstAmount: 5580, status: "Pending", date: "2026-09-24", detention: 0, tolls: 1100 },
-  { id: "INV-2026-003", tripId: "NVL-77120", client: "BioHealth Global", amount: 25960, gstAmount: 3960, status: "Pending", date: "2026-09-26", detention: 0, tolls: 800 },
+const BOARD_DIRECTORS = [
+  {
+    name: "Vijay Kumar Mishra",
+    role: "Managing Director · Business Strategy & Enterprise Accounts",
+    focus: "Enterprise Client Acquisitions, Strategic Partnerships & Business Expansion",
+  },
+  {
+    name: "Baldev",
+    role: "Director – Fleet Compliance & Asset Governance",
+    focus: "Statutory Fleet Compliance, Asset Readiness & Pan-India Roadworthiness Standards",
+  },
+  {
+    name: "Rakesh",
+    role: "Director – Corporate Governance & Capital Strategy",
+    focus: "Institutional Governance, Capital Planning & Long-Term Growth Advisory",
+  },
 ];
 
-const CHART_COLORS = ['#3b82f6', '#eab308', '#a855f7', '#22c55e', '#64748b', '#ef4444'];
+const CORE_LEADERSHIP = [
+  {
+    name: "Harshit Dixit",
+    role: "Head of Business Analytics, Billing & Digital Systems",
+    focus: "Final Billing & Reconciliation, MIS Automation & Enterprise TMS Architecture",
+  },
+  {
+    name: "Sagar",
+    role: "Finance, Payroll & Disbursement Lead",
+    focus: "Driver & Staff Payroll Governance, Vendor Disbursements & Cashflow Settlement",
+  },
+];
 
-export default function App() {
-  // Navigation & Role State
-  const [role, setRole] = useState('PUBLIC'); // 'PUBLIC' or 'STAFF'
-  const [activeTab, setActiveTab] = useState('public-home'); // 'public-home', 'public-track', 'public-rates', 'mis-overview', 'fleet-control', 'invoicing', 'settings'
-  
-  // Auth Modal State
-  const [showLoginModal, setShowLoginModal] = useState(false);
-  const [pinInput, setPinInput] = useState('');
-  const [pinError, setPinError] = useState('');
-  const [attemptedTab, setAttemptedTab] = useState(null);
+const OPS_TEAM = [
+  {
+    name: "Shrawan Mishra",
+    role: "Fleet Placement & Driver Operations Executive",
+    focus: "Driver Allocation, Duty Rostering & On-Time Vehicle Placement",
+  },
+  {
+    name: "Gaurav Singh",
+    role: "Dispatch & MIS Operations Executive",
+    focus: "Daily Vehicle Placement, Trip Logs & Operational MIS Reporting",
+  },
+  {
+    name: "Akash Mishra",
+    role: "Hub Operations Executive",
+    focus: "Loading Supervision, Transit Coordination & POD Closure",
+  },
+];
 
-  // Core Data States
-  const [trips, setTrips] = useState(INITIAL_TRIPS);
-  const [invoices, setInvoices] = useState(INITIAL_INVOICES);
-
-  // Public Tracking Search State
-  const [trackQuery, setTrackQuery] = useState('');
-  const [trackedShipment, setTrackedShipment] = useState(null);
-  const [searchAttempted, setSearchAttempted] = useState(false);
-
-  // New Trip Modal State
-  const [showAddTripModal, setShowAddTripModal] = useState(false);
-  const [newTrip, setNewTrip] = useState({
-    id: `NVL-${Math.floor(10000 + Math.random() * 90000)}`,
-    vehicleNo: '',
-    driver: '',
-    phone: '',
-    origin: '',
-    destination: '',
-    status: 'Waiting for Loading',
-    type: 'Regular',
-    cargo: '',
-    estDelivery: '',
-    cost: 25000,
-    progress: 0
-  });
-
-  // New Invoice Modal State
-  const [showNewInvoiceModal, setShowNewInvoiceModal] = useState(false);
-  const [newInvoice, setNewInvoice] = useState({
-    tripId: '',
-    client: '',
-    baseAmount: 20000,
-    detention: 0,
-    tolls: 1200,
-    gstRate: 18
-  });
-
-  // Notification Toast State
-  const [toast, setToast] = useState(null);
-
-  const showToast = (message, type = 'success') => {
-    setToast({ message, type });
-    setTimeout(() => setToast(null), 3500);
-  };
-
-  const handleTabChange = (tabId) => {
-    const isStaffOnlyTab = ['mis-overview', 'fleet-control', 'invoicing', 'settings'].includes(tabId);
-    
-    if (isStaffOnlyTab && role !== 'STAFF') {
-      setAttemptedTab(tabId);
-      setShowLoginModal(true);
-    } else {
-      setActiveTab(tabId);
-    }
-  };
-
-  const handleLoginSubmit = (e) => {
-    e.preventDefault();
-    if (pinInput === DEFAULT_PIN) {
-      setRole('STAFF');
-      setShowLoginModal(false);
-      setPinInput('');
-      setPinError('');
-      showToast("Access Granted: Staff Session Activated", "success");
-      if (attemptedTab) {
-        setActiveTab(attemptedTab);
-        setAttemptedTab(null);
-      } else if (['public-home', 'public-track', 'public-rates'].includes(activeTab)) {
-        setActiveTab('mis-overview');
-      }
-    } else {
-      setPinError("Invalid PIN Code! (Default is 1234)");
-    }
-  };
-
-  const handleLogout = () => {
-    setRole('PUBLIC');
-    setActiveTab('public-home');
-    showToast("Logged out to Public Mode", "info");
-  };
-
-  const handleTrackSearch = (e) => {
-    e.preventDefault();
-    setSearchAttempted(true);
-    const found = trips.find(t => t.id.toLowerCase() === trackQuery.trim().toLowerCase() || t.vehicleNo.toLowerCase() === trackQuery.trim().toLowerCase());
-    setTrackedShipment(found || null);
-  };
-
-  const handleAddTripSubmit = (e) => {
-    e.preventDefault();
-    if (!newTrip.vehicleNo || !newTrip.driver || !newTrip.origin || !newTrip.destination) {
-      showToast("Please fill in all mandatory fields", "error");
-      return;
-    }
-    setTrips([newTrip, ...trips]);
-    setShowAddTripModal(false);
-    showToast(`Trip ${newTrip.id} dispatched & logged!`);
-    setNewTrip({
-      id: `NVL-${Math.floor(10000 + Math.random() * 90000)}`,
-      vehicleNo: '',
-      driver: '',
-      phone: '',
-      origin: '',
-      destination: '',
-      status: 'Waiting for Loading',
-      type: 'Regular',
-      cargo: '',
-      estDelivery: '',
-      cost: 25000,
-      progress: 0
-    });
-  };
-
-  const handleDeleteTrip = (id) => {
-    if (role !== 'STAFF') return;
-    setTrips(trips.filter(t => t.id !== id));
-    showToast(`Trip ${id} deleted successfully from database`);
-  };
-
-  const handleUpdateTripStatus = (id, newStatus) => {
-    if (role !== 'STAFF') return;
-    setTrips(trips.map(t => {
-      if (t.id === id) {
-        let prog = t.progress;
-        if (newStatus === 'Empty') prog = 100;
-        if (newStatus === 'Waiting for Loading') prog = 0;
-        return { ...t, status: newStatus, progress: prog };
-      }
-      return t;
-    }));
-    showToast(`Status updated for ${id}`);
-  };
-
-  const handleCreateInvoice = (e) => {
-    e.preventDefault();
-    const base = parseFloat(newInvoice.baseAmount) || 0;
-    const det = parseFloat(newInvoice.detention) || 0;
-    const tolls = parseFloat(newInvoice.tolls) || 0;
-    const subtotal = base + det + tolls;
-    const gst = subtotal * (newInvoice.gstRate / 100);
-    const total = subtotal + gst;
-
-    const inv = {
-      id: `INV-2026-00${invoices.length + 1}`,
-      tripId: newInvoice.tripId || 'NVL-GENERIC',
-      client: newInvoice.client || 'Valued Corporate Partner',
-      amount: total,
-      gstAmount: gst,
-      status: 'Pending',
-      date: new Date().toISOString().split('T')[0],
-      detention: det,
-      tolls: tolls
-    };
-
-    setInvoices([inv, ...invoices]);
-    setShowNewInvoiceModal(false);
-    showToast(`Invoice ${inv.id} generated!`);
-  };
-
-  const misStats = useMemo(() => {
-    const total = trips.length;
-    const onTrip = trips.filter(t => t.status === 'On Trip').length;
-    const loading = trips.filter(t => t.status === 'Waiting for Loading').length;
-    const unloading = trips.filter(t => t.status === 'Waiting for Unloading').length;
-    const empty = trips.filter(t => t.status === 'Empty').length;
-    const unavailable = trips.filter(t => t.status === 'Driver Unavailable').length;
-    const breakdown = trips.filter(t => t.status === 'Accident/Breakdown').length;
-    
-    const regularTrips = trips.filter(t => t.type === 'Regular').length;
-    const adhocTrips = trips.filter(t => t.type === 'Adhoc').length;
-
-    const statusChartData = [
-      { name: 'On Trip', count: onTrip },
-      { name: 'Loading', count: loading },
-      { name: 'Unloading', count: unloading },
-      { name: 'Empty', count: empty },
-      { name: 'Unavailable', count: unavailable },
-      { name: 'Breakdown', count: breakdown },
-    ];
-
-    const typeChartData = [
-      { name: 'Regular Contracts', value: regularTrips },
-      { name: 'Adhoc Fleet', value: adhocTrips },
-    ];
-
-    return { total, onTrip, loading, unloading, empty, unavailable, breakdown, regularTrips, adhocTrips, statusChartData, typeChartData };
-  }, [trips]);
+function ClientLogoCard({ client }) {
+  const [imgFailed, setImgFailed] = useState(false);
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col font-sans selection:bg-cyan-500 selection:text-slate-950">
-      
-      {}
-      {toast && (
-        <div className={`fixed bottom-6 right-6 z-50 px-5 py-3 rounded-xl shadow-2xl flex items-center gap-3 border text-sm font-medium animate-bounce ${
-          toast.type === 'error' ? 'bg-red-950 border-red-700 text-red-200' : 
-          toast.type === 'info' ? 'bg-blue-950 border-blue-700 text-blue-200' : 
-          'bg-emerald-950 border-emerald-600 text-emerald-200'
-        }`}>
-          {toast.type === 'error' ? <AlertCircle className="w-5 h-5 text-red-400" /> : <CheckCircle2 className="w-5 h-5 text-emerald-400" />}
-          <span>{toast.message}</span>
+    <div className="group relative flex flex-col items-center justify-center rounded-2xl border border-slate-200 bg-white p-6 shadow-sm transition hover:-translate-y-0.5 hover:border-blue-300 hover:shadow-md">
+      <div className="flex h-20 w-full items-center justify-center px-2">
+        {client.logo && !imgFailed ? (
+          <img
+            src={client.logo}
+            alt={`${client.name} logo`}
+            loading="lazy"
+            onError={() => setImgFailed(true)}
+            className="max-h-16 w-auto max-w-[190px] object-contain transition-transform duration-300 group-hover:scale-110"
+          />
+        ) : (
+          <div className="text-base font-extrabold text-slate-800">
+            {client.name}
+          </div>
+        )}
+      </div>
+
+      <div className="mt-2 text-sm font-bold text-slate-800">{client.name}</div>
+
+      {client.logo && !imgFailed && (
+        <div className="pointer-events-none absolute -top-24 left-1/2 z-20 hidden -translate-x-1/2 rounded-xl border border-slate-200 bg-white p-3 shadow-xl group-hover:flex group-hover:flex-col group-hover:items-center">
+          <img
+            src={client.logo}
+            alt={`${client.name} full logo`}
+            className="h-14 w-auto max-w-[220px] object-contain"
+          />
+          <span className="mt-1 text-[11px] font-semibold text-slate-600">
+            {client.name}
+          </span>
         </div>
       )}
+    </div>
+  );
+}
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return EMPTY_STATE;
+    const parsed = JSON.parse(raw);
+    return {
+      fleets: Array.isArray(parsed.fleets) ? parsed.fleets : [],
+      clients: Array.isArray(parsed.clients) ? parsed.clients : [],
+      locations: Array.isArray(parsed.locations) ? parsed.locations : [],
+      trips: Array.isArray(parsed.trips) ? parsed.trips : [],
+    };
+  } catch {
+    return EMPTY_STATE;
+  }
+}
 
-      {}
-      <header className="sticky top-0 z-40 bg-slate-900/90 backdrop-blur-md border-b border-slate-800 px-4 lg:px-8 py-3.5 flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-3 cursor-pointer" onClick={() => setActiveTab(role === 'STAFF' ? 'mis-overview' : 'public-home')}>
-          <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-cyan-500 via-blue-600 to-indigo-600 flex items-center justify-center shadow-lg shadow-cyan-500/20">
-            <Truck className="w-6 h-6 text-white" />
-          </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="font-extrabold text-xl tracking-wider text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-blue-500">
-                NEXAVAULT
-              </span>
-              <span className="text-xs bg-slate-800 text-slate-400 px-2 py-0.5 rounded font-mono border border-slate-700">v4.2</span>
-            </div>
-            <p className="text-xs text-slate-400 font-medium tracking-tight">LOGISTICS & FLEET MANAGEMENT</p>
-          </div>
-        </div>
+function loadUsers() {
+  try {
+    const raw = localStorage.getItem(USERS_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
 
-        {/* Tab Navigation Controls */}
-        <nav className="flex items-center gap-1 overflow-x-auto py-1 scrollbar-none">
-          <button
-            onClick={() => setActiveTab('public-home')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all ${
-              activeTab === 'public-home' ? 'bg-cyan-500/10 text-cyan-400 border border-cyan-500/30' : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'
-            }`}
-          >
-            <Package className="w-3.5 h-3.5" /> Landing
-          </button>
-          
-          <button
-            onClick={() => setActiveTab('public-track')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all ${
-              activeTab === 'public-track' ? 'bg-cyan-500/10 text-cyan-400 border border-cyan-500/30' : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'
-            }`}
-          >
-            <Search className="w-3.5 h-3.5" /> Public Track
-          </button>
+function saveUsers(users) {
+  localStorage.setItem(USERS_KEY, JSON.stringify(users));
+}
 
-          <button
-            onClick={() => setActiveTab('public-rates')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all ${
-              activeTab === 'public-rates' ? 'bg-cyan-500/10 text-cyan-400 border border-cyan-500/30' : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'
-            }`}
-          >
-            <Calculator className="w-3.5 h-3.5" /> Rate Estimator
-          </button>
+async function hashPassword(password) {
+  const buf = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(password)
+  );
+  return Array.from(new Uint8Array(buf))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+}
 
-          <div className="h-4 w-px bg-slate-800 mx-1"></div>
+export default function App() {
+  const [data, setData] = useState(loadState);
+  const [orgUsers, setOrgUsers] = useState(loadUsers);
+  const [staffUser, setStaffUser] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem(AUTH_KEY) || "null");
+    } catch {
+      return null;
+    }
+  });
 
-          {/* Locked Staff Only Tabs */}
-          <button
-            onClick={() => handleTabChange('mis-overview')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all ${
-              activeTab === 'mis-overview' ? 'bg-blue-600/20 text-blue-400 border border-blue-500/30' : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'
-            }`}
-          >
-            <BarChart3 className="w-3.5 h-3.5" /> 
-            MIS Overview
-            {role !== 'STAFF' && <Lock className="w-3 h-3 text-amber-500" />}
-          </button>
+  const [portalTab, setPortalTab] = useState("fleet");
+  const [showAuthModal, setShowAuthModal] = useState(false);
+  const [authMode, setAuthMode] = useState("login");
 
-          <button
-            onClick={() => handleTabChange('fleet-control')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all ${
-              activeTab === 'fleet-control' ? 'bg-blue-600/20 text-blue-400 border border-blue-500/30' : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'
-            }`}
-          >
-            <Truck className="w-3.5 h-3.5" /> 
-            Fleet Tracking
-            {role !== 'STAFF' && <Lock className="w-3 h-3 text-amber-500" />}
-          </button>
+  const [authForm, setAuthForm] = useState({
+    fullName: "",
+    email: "",
+    password: "",
+    confirmPassword: "",
+    role: "MIS Executive",
+  });
+  const [authError, setAuthError] = useState("");
 
-          <button
-            onClick={() => handleTabChange('invoicing')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all ${
-              activeTab === 'invoicing' ? 'bg-blue-600/20 text-blue-400 border border-blue-500/30' : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'
-            }`}
-          >
-            <FileText className="w-3.5 h-3.5" /> 
-            Invoices & Bills
-            {role !== 'STAFF' && <Lock className="w-3 h-3 text-amber-500" />}
-          </button>
+  const [waQuery, setWaQuery] = useState({
+    company: "",
+    phone: "",
+    lane: "",
+    vehicleSize: "22ft",
+    message: "",
+  });
 
-          <button
-            onClick={() => handleTabChange('settings')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all ${
-              activeTab === 'settings' ? 'bg-blue-600/20 text-blue-400 border border-blue-500/30' : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'
-            }`}
-          >
-            <Settings className="w-3.5 h-3.5" /> 
-            Sync & Settings
-            {role !== 'STAFF' && <Lock className="w-3 h-3 text-amber-500" />}
-          </button>
-        </nav>
+  const [trackQuery, setTrackQuery] = useState("");
 
-        {/* Role Authenticator Switch Box */}
-        <div className="flex items-center gap-3">
-          {role === 'STAFF' ? (
-            <div className="flex items-center gap-3 bg-slate-800/90 border border-emerald-500/40 px-3 py-1.5 rounded-xl shadow-inner">
-              <div className="flex items-center gap-2">
-                <span className="relative flex h-2.5 w-2.5">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                  <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
-                </span>
-                <div className="text-left">
-                  <p className="text-[10px] uppercase font-bold text-emerald-400 tracking-wider">Access Granted</p>
-                  <p className="text-xs font-bold text-slate-200 flex items-center gap-1">
-                    <UserCheck className="w-3 h-3 text-emerald-400" /> Staff Authorized
-                  </p>
-                </div>
+  // Zero-demo master forms
+  const [fleetForm, setFleetForm] = useState({
+    vehicleNo: "",
+    vehicleSize: "22ft",
+    vendorName: "",
+    driverName: "",
+    driverPhone: "",
+    gpsDeviceId: "",
+  });
+
+  const [clientForm, setClientForm] = useState({
+    name: "",
+    legalName: "",
+    gstin: "",
+    billingAddress: "",
+    stateCode: "",
+    costCode: "",
+    costCenter: "",
+    sacCode: "9965",
+    rcmApplicable: "Yes",
+  });
+
+  const [locationForm, setLocationForm] = useState({
+    hubName: "",
+    city: "",
+    state: "",
+    pincode: "",
+    standardKm: "",
+  });
+
+  const [tripForm, setTripForm] = useState({
+    lrNo: "",
+    tripDate: new Date().toISOString().slice(0, 10),
+    fleetId: "",
+    clientId: "",
+    originId: "",
+    destinationId: "",
+    boxes: "",
+    freightAmount: "",
+    status: "Created",
+    gpsStatus: "Pending API",
+  });
+
+  useEffect(() => {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+  }, [data]);
+
+  const selectedFleet = useMemo(
+    () => data.fleets.find((f) => f.id === tripForm.fleetId) || null,
+    [data.fleets, tripForm.fleetId]
+  );
+
+  const selectedClient = useMemo(
+    () => data.clients.find((c) => c.id === tripForm.clientId) || null,
+    [data.clients, tripForm.clientId]
+  );
+
+  const selectedOrigin = useMemo(
+    () => data.locations.find((l) => l.id === tripForm.originId) || null,
+    [data.locations, tripForm.originId]
+  );
+
+  const selectedDest = useMemo(
+    () => data.locations.find((l) => l.id === tripForm.destinationId) || null,
+    [data.locations, tripForm.destinationId]
+  );
+
+  const trackedTrip = useMemo(() => {
+    const q = trackQuery.trim().toLowerCase();
+    if (!q) return null;
+    return (
+      data.trips.find(
+        (t) =>
+          t.lrNo.toLowerCase() === q ||
+          (t.vehicleNo || "").toLowerCase() === q
+      ) || null
+    );
+  }, [data.trips, trackQuery]);
+
+  async function handleAuthSubmit(e) {
+    e.preventDefault();
+    setAuthError("");
+
+    const email = authForm.email.trim().toLowerCase();
+    const password = authForm.password;
+
+    if (!email.endsWith(ORG_DOMAIN)) {
+      setAuthError(`Sirf organisation email (${ORG_DOMAIN}) allowed hai.`);
+      return;
+    }
+    if (password.length < 8) {
+      setAuthError("Password kam se kam 8 characters ka hona chahiye.");
+      return;
+    }
+
+    const passwordHash = await hashPassword(password);
+
+    if (authMode === "signup") {
+      if (!authForm.fullName.trim()) {
+        setAuthError("Full name enter karein.");
+        return;
+      }
+      if (password !== authForm.confirmPassword) {
+        setAuthError("Password aur Confirm Password match nahi kar rahe.");
+        return;
+      }
+      if (orgUsers.some((u) => u.email === email)) {
+        setAuthError("Yeh organisation email already registered hai. Login tab use karein.");
+        return;
+      }
+
+      const newUser = {
+        id: crypto.randomUUID(),
+        fullName: authForm.fullName.trim(),
+        email,
+        role: authForm.role,
+        passwordHash,
+        createdAt: new Date().toISOString(),
+      };
+      const updated = [newUser, ...orgUsers];
+      setOrgUsers(updated);
+      saveUsers(updated);
+
+      const session = {
+        fullName: newUser.fullName,
+        email: newUser.email,
+        role: newUser.role,
+        loggedInAt: new Date().toISOString(),
+      };
+      setStaffUser(session);
+      localStorage.setItem(AUTH_KEY, JSON.stringify(session));
+      setShowAuthModal(false);
+      setPortalTab("fleet");
+      return;
+    }
+
+    const matched = orgUsers.find(
+      (u) => u.email === email && u.passwordHash === passwordHash
+    );
+    if (!matched) {
+      setAuthError("Invalid organisation email ya password. Pehle Sign Up tab se register karein.");
+      return;
+    }
+
+    const session = {
+      fullName: matched.fullName,
+      email: matched.email,
+      role: matched.role,
+      loggedInAt: new Date().toISOString(),
+    };
+    setStaffUser(session);
+    localStorage.setItem(AUTH_KEY, JSON.stringify(session));
+    setShowAuthModal(false);
+    setPortalTab("fleet");
+  }
+
+  function handleLogout() {
+    setStaffUser(null);
+    localStorage.removeItem(AUTH_KEY);
+  }
+
+  function sendWhatsAppQuery(e) {
+    e.preventDefault();
+    const text = [
+      "Hello NexaVault Logistics Team, I have a transport enquiry:",
+      waQuery.company && `Company: ${waQuery.company}`,
+      waQuery.phone && `Contact: ${waQuery.phone}`,
+      waQuery.lane && `Route/Lane: ${waQuery.lane}`,
+      `Vehicle Requirement: ${waQuery.vehicleSize}`,
+      waQuery.message && `Details: ${waQuery.message}`,
+    ]
+      .filter(Boolean)
+      .join("\n");
+    window.open(
+      `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(text)}`,
+      "_blank",
+      "noopener,noreferrer"
+    );
+  }
+
+  function addFleet(e) {
+    e.preventDefault();
+    if (!fleetForm.vehicleNo.trim()) return;
+    const item = {
+      id: crypto.randomUUID(),
+      ...fleetForm,
+      vehicleNo: fleetForm.vehicleNo.trim().toUpperCase(),
+    };
+    setData((prev) => ({ ...prev, fleets: [item, ...prev.fleets] }));
+    setFleetForm({
+      vehicleNo: "",
+      vehicleSize: "22ft",
+      vendorName: "",
+      driverName: "",
+      driverPhone: "",
+      gpsDeviceId: "",
+    });
+  }
+
+  function addClient(e) {
+    e.preventDefault();
+    if (!clientForm.name.trim()) return;
+    const item = {
+      id: crypto.randomUUID(),
+      ...clientForm,
+      gstin: clientForm.gstin.trim().toUpperCase(),
+    };
+    setData((prev) => ({ ...prev, clients: [item, ...prev.clients] }));
+    setClientForm({
+      name: "",
+      legalName: "",
+      gstin: "",
+      billingAddress: "",
+      stateCode: "",
+      costCode: "",
+      costCenter: "",
+      sacCode: "9965",
+      rcmApplicable: "Yes",
+    });
+  }
+
+  function addLocation(e) {
+    e.preventDefault();
+    if (!locationForm.hubName.trim()) return;
+    const item = { id: crypto.randomUUID(), ...locationForm };
+    setData((prev) => ({ ...prev, locations: [item, ...prev.locations] }));
+    setLocationForm({ hubName: "", city: "", state: "", pincode: "", standardKm: "" });
+  }
+
+  function addTrip(e) {
+    e.preventDefault();
+    if (!tripForm.lrNo.trim() || !selectedFleet || !selectedClient) return;
+    const record = {
+      id: crypto.randomUUID(),
+      lrNo: tripForm.lrNo.trim().toUpperCase(),
+      tripDate: tripForm.tripDate,
+      fleetId: selectedFleet.id,
+      vehicleNo: selectedFleet.vehicleNo,
+      vehicleSize: selectedFleet.vehicleSize,
+      driverName: selectedFleet.driverName,
+      gpsDeviceId: selectedFleet.gpsDeviceId,
+      clientId: selectedClient.id,
+      clientName: selectedClient.name,
+      gstin: selectedClient.gstin,
+      billingAddress: selectedClient.billingAddress,
+      costCode: selectedClient.costCode,
+      costCenter: selectedClient.costCenter,
+      sacCode: selectedClient.sacCode,
+      rcmApplicable: selectedClient.rcmApplicable,
+      origin: selectedOrigin ? selectedOrigin.hubName : "",
+      destination: selectedDest ? selectedDest.hubName : "",
+      standardKm: selectedDest?.standardKm || "",
+      boxes: Number(tripForm.boxes || 0),
+      freightAmount: Number(tripForm.freightAmount || 0),
+      status: tripForm.status,
+      gpsStatus: selectedFleet.gpsDeviceId ? "API Ready" : "No GPS ID",
+    };
+    setData((prev) => ({ ...prev, trips: [record, ...prev.trips] }));
+    setTripForm((prev) => ({ ...prev, lrNo: "", boxes: "", freightAmount: "" }));
+    setPortalTab("mis");
+  }
+
+  function exportMisCsv() {
+    const headers = [
+      "LR No",
+      "Date",
+      "Vehicle No",
+      "Size",
+      "Client",
+      "GSTIN",
+      "Cost Code",
+      "Cost Center",
+      "Origin",
+      "Destination",
+      "Boxes",
+      "Freight",
+      "Status",
+    ];
+    const rows = data.trips.map((t) => [
+      t.lrNo,
+      t.tripDate,
+      t.vehicleNo,
+      t.vehicleSize,
+      t.clientName,
+      t.gstin,
+      t.costCode,
+      t.costCenter,
+      t.origin,
+      t.destination,
+      t.boxes,
+      t.freightAmount,
+      t.status,
+    ]);
+    const csv = [headers, ...rows]
+      .map((r) => r.map((v) => `"${String(v ?? "").replace(/"/g, '""')}"`).join(","))
+      .join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `nexavault-mis-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  function exportJsonBackup() {
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `nexavault-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  function importJsonBackup(e) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(String(reader.result || "{}"));
+        setData({
+          fleets: Array.isArray(parsed.fleets) ? parsed.fleets : [],
+          clients: Array.isArray(parsed.clients) ? parsed.clients : [],
+          locations: Array.isArray(parsed.locations) ? parsed.locations : [],
+          trips: Array.isArray(parsed.trips) ? parsed.trips : [],
+        });
+      } catch {
+        alert("Invalid JSON backup file.");
+      }
+    };
+    reader.readAsText(file);
+  }
+
+  return (
+    <div className="min-h-screen bg-slate-50 text-slate-900">
+      {/* Clean Light Enterprise Navbar */}
+      <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 shadow-sm backdrop-blur">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-6 py-4">
+          <a href="#top" className="flex items-center gap-3">
+            <img
+              src="/logo.png"
+              alt="NexaVault Logistics"
+              className="h-20 w-auto max-w-[220px] object-contain sm:h-16"
+            />
+            <div>
+              <div className="text-xl font-extrabold tracking-tight text-slate-900 sm:text-2xl">
+                NEXAVAULT <span className="text-blue-700">LOGISTICS</span>
               </div>
+              <div className="text-xs font-medium text-slate-500">
+                Enterprise Surface Transport & Supply Chain Solutions
+              </div>
+            </div>
+          </a>
+
+          {!staffUser ? (
+            <nav className="flex flex-wrap items-center gap-6 text-sm font-semibold text-slate-700">
+              <a href="#top" className="hover:text-blue-700">Home</a>
+              <a href="#vision" className="hover:text-blue-700">About & Vision</a>
+              <a href="#clients" className="hover:text-blue-700">Clients</a>
+              <a href="#team" className="hover:text-blue-700">Leadership</a>
+              <a href="#contact" className="hover:text-blue-700">Contact</a>
+              <button
+                onClick={() => {
+                  setAuthMode("login");
+                  setAuthError("");
+                  setShowAuthModal(true);
+                }}
+                className="rounded-xl bg-blue-700 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-blue-800"
+              >
+                Portal Login
+              </button>
+            </nav>
+          ) : (
+            <div className="flex items-center gap-3 text-xs">
+              <span className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-1.5 font-semibold text-blue-800">
+                {staffUser.fullName || staffUser.email} · {staffUser.role}
+              </span>
               <button
                 onClick={handleLogout}
-                className="bg-slate-700/60 hover:bg-red-500/20 hover:text-red-400 text-slate-300 p-1.5 rounded-lg transition-colors border border-slate-600/50"
-                title="Switch to Public Mode"
+                className="rounded-lg border border-slate-300 bg-white px-3.5 py-1.5 font-semibold text-slate-700 hover:bg-slate-100"
               >
-                <LogOut className="w-3.5 h-3.5" />
+                Logout
               </button>
             </div>
-          ) : (
-            <button
-              onClick={() => { setAttemptedTab(null); setShowLoginModal(true); }}
-              className="group relative flex items-center gap-2 bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white font-medium text-xs px-4 py-2 rounded-xl transition-all shadow-md shadow-cyan-600/20 active:scale-95"
-            >
-              <Lock className="w-3.5 h-3.5 text-cyan-200 group-hover:rotate-12 transition-transform" />
-              <span>Staff Login</span>
-              <span className="bg-white/20 text-[10px] px-1.5 py-0.5 rounded font-mono ml-1">PIN: 1234</span>
-            </button>
           )}
         </div>
       </header>
 
-      {}
-      <main className="flex-1 p-4 lg:p-8 max-w-7xl mx-auto w-full">
-
-        {/* PAGE 1: PUBLIC LANDING HOME */}
-        {activeTab === 'public-home' && (
-          <div className="space-y-12 py-4 animate-fade-in">
-            {/* Hero Banner */}
-            <div className="relative rounded-3xl overflow-hidden bg-gradient-to-br from-slate-900 via-slate-900 to-cyan-950 border border-slate-800 p-8 lg:p-14 text-center lg:text-left flex flex-col lg:flex-row items-center justify-between gap-10 shadow-2xl">
-              <div className="absolute inset-0 bg-[linear-gradient(to_right,#1e293b_1px,transparent_1px),linear-gradient(to_bottom,#1e293b_1px,transparent_1px)] bg-[size:4rem_4rem] [mask-image:radial-gradient(ellipse_60%_50%_at_50%_0%,#000_70%,transparent_100%)] opacity-30"></div>
-              
-              <div className="relative z-10 max-w-2xl space-y-6">
-                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-cyan-500/10 border border-cyan-500/30 text-cyan-400 text-xs font-semibold">
-                  <Sparkles className="w-3.5 h-3.5" /> Next-Gen Freight & Logistics Management
-                </div>
-                <h1 className="text-4xl lg:text-6xl font-extrabold text-white tracking-tight leading-tight">
-                  Intelligent Freight, <span className="text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 via-blue-500 to-indigo-400">Real-Time Visibility</span>
-                </h1>
-                <p className="text-slate-400 text-base lg:text-lg leading-relaxed">
-                  Track consignments, compute instantaneous rate matrices, and manage supply chain workflows across national highways.
-                </p>
-                <div className="flex flex-wrap items-center justify-center lg:justify-start gap-4 pt-2">
-                  <button 
-                    onClick={() => setActiveTab('public-track')}
-                    className="px-6 py-3 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-sm shadow-lg shadow-cyan-500/25 transition-all flex items-center gap-2 active:scale-95"
-                  >
-                    <Search className="w-4 h-4" /> Track Shipment
-                  </button>
-                  <button 
-                    onClick={() => setActiveTab('public-rates')}
-                    className="px-6 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 font-bold text-sm transition-all flex items-center gap-2 active:scale-95"
-                  >
-                    <Calculator className="w-4 h-4 text-cyan-400" /> Estimate Freight Rates
-                  </button>
-                </div>
-              </div>
-
-              {/* Public Portal Visual Widget */}
-              <div className="relative z-10 bg-slate-950/80 border border-slate-800 p-6 rounded-2xl w-full max-w-sm shadow-xl backdrop-blur">
-                <div className="flex items-center justify-between pb-4 border-b border-slate-800">
-                  <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Quick Status Lookup</span>
-                  <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                </div>
-                <div className="space-y-4 pt-4">
-                  <div className="flex justify-between items-center text-xs">
-                    <span className="text-slate-400">Sample Consignment:</span>
-                    <span className="font-mono text-cyan-400 font-semibold cursor-pointer hover:underline" onClick={() => { setTrackQuery('NVL-98234'); setActiveTab('public-track'); }}>NVL-98234</span>
-                  </div>
-                  <div className="bg-slate-900 p-3 rounded-xl border border-slate-800 space-y-2">
-                    <div className="flex justify-between text-xs font-medium text-slate-300">
-                      <span>Mumbai Port</span>
-                      <ArrowRight className="w-3.5 h-3.5 text-cyan-400" />
-                      <span>Delhi NCR Hub</span>
-                    </div>
-                    <div className="w-full bg-slate-800 h-2 rounded-full overflow-hidden">
-                      <div className="bg-gradient-to-r from-cyan-500 to-blue-500 h-full w-[65%]"></div>
-                    </div>
-                    <div className="flex justify-between text-[10px] text-slate-500 font-mono">
-                      <span>Status: On Trip</span>
-                      <span>ETA: Sep 29</span>
-                    </div>
-                  </div>
-                  <div className="text-[11px] text-slate-400 bg-cyan-950/40 border border-cyan-800/30 p-2.5 rounded-lg flex items-start gap-2">
-                    <Shield className="w-4 h-4 text-cyan-400 shrink-0 mt-0.5" />
-                    <span>Public users can search any valid Tracking ID without login credentials.</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Public Service Cards */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              <div className="bg-slate-900 border border-slate-800 p-6 rounded-2xl space-y-3 hover:border-slate-700 transition-all">
-                <div className="w-10 h-10 rounded-xl bg-cyan-500/10 text-cyan-400 flex items-center justify-center font-bold">
-                  <MapPin className="w-5 h-5" />
-                </div>
-                <h3 className="text-lg font-bold text-white">Live Consignment Tracking</h3>
-                <p className="text-sm text-slate-400">Get granular updates on trip progress, assigned vehicles, cargo status, and estimated delivery dates.</p>
-              </div>
-
-              <div className="bg-slate-900 border border-slate-800 p-6 rounded-2xl space-y-3 hover:border-slate-700 transition-all">
-                <div className="w-10 h-10 rounded-xl bg-blue-500/10 text-blue-400 flex items-center justify-center font-bold">
-                  <DollarSign className="w-5 h-5" />
-                </div>
-                <h3 className="text-lg font-bold text-white">Freight Rate Calculator</h3>
-                <p className="text-sm text-slate-400">Transparent pricing algorithms considering mileage, ton weight, cargo classification, and expedite multipliers.</p>
-              </div>
-
-              <div className="bg-slate-900 border border-slate-800 p-6 rounded-2xl space-y-3 hover:border-slate-700 transition-all">
-                <div className="w-10 h-10 rounded-xl bg-purple-500/10 text-purple-400 flex items-center justify-center font-bold">
-                  <ShieldAlert className="w-5 h-5" />
-                </div>
-                <h3 className="text-lg font-bold text-white">Role-Based Safeguards</h3>
-                <p className="text-sm text-slate-400">Administrative operations, driver details, billing records, and trip creations are strictly PIN protected.</p>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* PAGE 2: PUBLIC TRACKING SEARCH */}
-        {activeTab === 'public-track' && (
-          <div className="max-w-3xl mx-auto space-y-8 py-4">
-            <div className="text-center space-y-2">
-              <h2 className="text-3xl font-extrabold text-white">Public Consignment Tracker</h2>
-              <p className="text-sm text-slate-400">Enter your NexaVault Consignment tracking code or Vehicle Number</p>
-            </div>
-
-            <form onSubmit={handleTrackSearch} className="flex gap-2">
-              <div className="relative flex-1">
-                <Search className="absolute left-4 top-3.5 w-5 h-5 text-slate-500" />
-                <input
-                  type="text"
-                  placeholder="e.g. NVL-98234 or MH-12-PQ-8890"
-                  value={trackQuery}
-                  onChange={(e) => setTrackQuery(e.target.value)}
-                  className="w-full bg-slate-900 border border-slate-700 focus:border-cyan-500 text-slate-100 pl-12 pr-4 py-3 rounded-xl font-mono text-sm outline-none transition-all"
-                />
-              </div>
+      {/* Private Staff Portal (Light Clean Theme) */}
+      {staffUser ? (
+        <main className="mx-auto max-w-7xl px-6 py-8">
+          <div className="mb-8 flex flex-wrap gap-2.5">
+            {[
+              ["fleet", `Fleet Master (${data.fleets.length})`],
+              ["client", `Client Master (${data.clients.length})`],
+              ["location", `Location Master (${data.locations.length})`],
+              ["trip", "New Trip"],
+              ["mis", `MIS Ledger (${data.trips.length})`],
+              ["backup", "DB / Backup & Integrations"],
+            ].map(([key, label]) => (
               <button
-                type="submit"
-                className="bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold px-6 py-3 rounded-xl transition-all shadow-lg shadow-cyan-500/20 active:scale-95 text-sm"
+                key={key}
+                onClick={() => setPortalTab(key)}
+                className={`rounded-xl px-4 py-2.5 text-sm font-semibold transition ${
+                  portalTab === key
+                    ? "bg-blue-700 text-white shadow-sm"
+                    : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-100"
+                }`}
               >
-                Track Now
+                {label}
               </button>
-            </form>
-
-            {/* Quick Demo Pre-fill Pills */}
-            <div className="flex items-center gap-2 justify-center text-xs text-slate-400">
-              <span>Try Demo IDs:</span>
-              {['NVL-98234', 'NVL-77120', 'NVL-33419'].map(id => (
-                <button
-                  key={id}
-                  onClick={() => { setTrackQuery(id); setTrackedShipment(trips.find(t => t.id === id)); setSearchAttempted(true); }}
-                  className="bg-slate-800 hover:bg-slate-700 text-cyan-400 font-mono px-2.5 py-1 rounded-lg border border-slate-700 transition-colors"
-                >
-                  {id}
-                </button>
-              ))}
-            </div>
-
-            {/* Tracking Result Display */}
-            {trackedShipment ? (
-              <div className="bg-slate-900 border border-slate-800 rounded-3xl p-6 lg:p-8 space-y-6 shadow-2xl animate-fade-in">
-                <div className="flex flex-wrap items-center justify-between gap-4 pb-6 border-b border-slate-800">
-                  <div>
-                    <div className="flex items-center gap-3">
-                      <span className="text-2xl font-black text-white font-mono">{trackedShipment.id}</span>
-                      <span className={`px-3 py-1 rounded-full text-xs font-bold border ${
-                        trackedShipment.status === 'On Trip' ? 'bg-blue-500/10 text-blue-400 border-blue-500/30' :
-                        trackedShipment.status === 'Empty' ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30' :
-                        'bg-amber-500/10 text-amber-400 border-amber-500/30'
-                      }`}>
-                        {trackedShipment.status}
-                      </span>
-                    </div>
-                    <p className="text-xs text-slate-400 mt-1">Vehicle: <span className="font-mono text-slate-200">{trackedShipment.vehicleNo}</span></p>
-                  </div>
-                  <div className="text-right">
-                    <p className="text-xs text-slate-400">Estimated Arrival</p>
-                    <p className="text-lg font-bold text-cyan-400 font-mono">{trackedShipment.estDelivery}</p>
-                  </div>
-                </div>
-
-                {/* Origin -> Destination Route Card */}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-slate-950 p-4 rounded-2xl border border-slate-800">
-                  <div className="flex items-start gap-3">
-                    <div className="w-8 h-8 rounded-lg bg-emerald-500/10 text-emerald-400 flex items-center justify-center font-bold text-xs shrink-0 mt-0.5">
-                      A
-                    </div>
-                    <div>
-                      <p className="text-[11px] text-slate-500 uppercase font-semibold">Origin Hub</p>
-                      <p className="text-sm font-bold text-slate-200">{trackedShipment.origin}</p>
-                    </div>
-                  </div>
-
-                  <div className="flex items-start gap-3">
-                    <div className="w-8 h-8 rounded-lg bg-cyan-500/10 text-cyan-400 flex items-center justify-center font-bold text-xs shrink-0 mt-0.5">
-                      B
-                    </div>
-                    <div>
-                      <p className="text-[11px] text-slate-500 uppercase font-semibold">Destination Hub</p>
-                      <p className="text-sm font-bold text-slate-200">{trackedShipment.destination}</p>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Transit Progress Bar */}
-                <div className="space-y-2">
-                  <div className="flex justify-between text-xs font-semibold">
-                    <span className="text-slate-400">Transit Progression</span>
-                    <span className="text-cyan-400 font-mono">{trackedShipment.progress}% Completed</span>
-                  </div>
-                  <div className="w-full bg-slate-800 h-3 rounded-full overflow-hidden p-0.5 border border-slate-700">
-                    <div 
-                      className="bg-gradient-to-r from-cyan-500 to-blue-500 h-full rounded-full transition-all duration-500"
-                      style={{ width: `${trackedShipment.progress}%` }}
-                    ></div>
-                  </div>
-                </div>
-
-                {/* Public Info Details Grid */}
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 text-xs pt-2">
-                  <div className="bg-slate-800/50 p-3 rounded-xl border border-slate-800">
-                    <p className="text-slate-400">Cargo Type</p>
-                    <p className="font-semibold text-slate-200 mt-0.5">{trackedShipment.cargo}</p>
-                  </div>
-                  <div className="bg-slate-800/50 p-3 rounded-xl border border-slate-800">
-                    <p className="text-slate-400">Contract Class</p>
-                    <p className="font-semibold text-slate-200 mt-0.5">{trackedShipment.type} Dispatch</p>
-                  </div>
-                  <div className="bg-slate-800/50 p-3 rounded-xl border border-slate-800 col-span-2 sm:col-span-1">
-                    <p className="text-slate-400">Safety & Security</p>
-                    <p className="font-semibold text-emerald-400 mt-0.5 flex items-center gap-1">
-                      <CheckCircle2 className="w-3.5 h-3.5" /> Seal Verified
-                    </p>
-                  </div>
-                </div>
-
-                {/* Restricted Info Disclaimer */}
-                <div className="bg-amber-950/20 border border-amber-800/30 p-3.5 rounded-xl text-xs text-amber-300/80 flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-2">
-                    <Lock className="w-4 h-4 text-amber-400 shrink-0" />
-                    <span>Driver phone contact numbers and financial trip billing amounts are masked for public visitors.</span>
-                  </div>
-                  {role !== 'STAFF' && (
-                    <button 
-                      onClick={() => setShowLoginModal(true)}
-                      className="text-xs text-amber-400 underline font-semibold hover:text-amber-300 shrink-0"
-                    >
-                      Staff Login
-                    </button>
-                  )}
-                </div>
-              </div>
-            ) : searchAttempted ? (
-              <div className="bg-slate-900 border border-slate-800 rounded-3xl p-10 text-center space-y-3">
-                <AlertCircle className="w-10 h-10 text-red-400 mx-auto" />
-                <h3 className="text-lg font-bold text-white">No Shipment Found</h3>
-                <p className="text-xs text-slate-400 max-w-sm mx-auto">
-                  We could not find any active freight matching "<span className="font-mono text-slate-200">{trackQuery}</span>". Please check the consignment code.
-                </p>
-              </div>
-            ) : null}
+            ))}
           </div>
-        )}
 
-        {/* PAGE 3: PUBLIC RATE ESTIMATOR */}
-        {activeTab === 'public-rates' && (
-          <div className="max-w-3xl mx-auto space-y-8 py-4">
-            <div className="text-center space-y-2">
-              <h2 className="text-3xl font-extrabold text-white">Freight Rate Estimator</h2>
-              <p className="text-sm text-slate-400">Calculate estimated shipping quotes based on distance and tonnage</p>
-            </div>
-
-            <div className="bg-slate-900 border border-slate-800 rounded-3xl p-6 lg:p-8 space-y-6 shadow-2xl">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-2">Distance (Kilometers)</label>
-                  <input
-                    type="number"
-                    defaultValue={650}
-                    id="calc-dist"
-                    className="w-full bg-slate-950 border border-slate-700 rounded-xl px-4 py-2.5 text-sm font-mono text-slate-100 outline-none focus:border-cyan-500"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-2">Weight (Metric Tons)</label>
-                  <input
-                    type="number"
-                    defaultValue={14}
-                    id="calc-weight"
-                    className="w-full bg-slate-950 border border-slate-700 rounded-xl px-4 py-2.5 text-sm font-mono text-slate-100 outline-none focus:border-cyan-500"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-2">Vehicle Type Needed</label>
-                  <select id="calc-vtype" className="w-full bg-slate-950 border border-slate-700 rounded-xl px-4 py-2.5 text-sm text-slate-100 outline-none focus:border-cyan-500">
-                    <option value="32ft">32ft Multi-Axle Container</option>
-                    <option value="20ft">20ft Heavy Duty Trailer</option>
-                    <option value="open">19ft Open Body Truck</option>
+          {portalTab === "fleet" && (
+            <section className="grid gap-8 lg:grid-cols-2">
+              <form onSubmit={addFleet} className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+                <h2 className="text-lg font-bold text-slate-900">Add Vehicle to Fleet Master</h2>
+                <div className="grid gap-3.5 sm:grid-cols-2">
+                  <input required placeholder="Vehicle No (e.g. HR55AB1234)" value={fleetForm.vehicleNo} onChange={(e) => setFleetForm({ ...fleetForm, vehicleNo: e.target.value })} className="rounded-lg border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm" />
+                  <select value={fleetForm.vehicleSize} onChange={(e) => setFleetForm({ ...fleetForm, vehicleSize: e.target.value })} className="rounded-lg border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm">
+                    <option value="20ft">20ft</option>
+                    <option value="22ft">22ft</option>
+                    <option value="32ft">32ft</option>
+                    <option value="EV / Van">EV / Van</option>
                   </select>
+                  <input placeholder="Vendor / Owner Name" value={fleetForm.vendorName} onChange={(e) => setFleetForm({ ...fleetForm, vendorName: e.target.value })} className="rounded-lg border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm" />
+                  <input placeholder="Driver Name" value={fleetForm.driverName} onChange={(e) => setFleetForm({ ...fleetForm, driverName: e.target.value })} className="rounded-lg border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm" />
+                  <input placeholder="Driver Mobile" value={fleetForm.driverPhone} onChange={(e) => setFleetForm({ ...fleetForm, driverPhone: e.target.value })} className="rounded-lg border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm" />
+                  <input placeholder="GPS API Device ID" value={fleetForm.gpsDeviceId} onChange={(e) => setFleetForm({ ...fleetForm, gpsDeviceId: e.target.value })} className="rounded-lg border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm" />
                 </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-2">Cargo Category</label>
-                  <select id="calc-cargo" className="w-full bg-slate-950 border border-slate-700 rounded-xl px-4 py-2.5 text-sm text-slate-100 outline-none focus:border-cyan-500">
-                    <option value="gen">General Commercial Goods</option>
-                    <option value="pharma">Temperature Controlled Pharma</option>
-                    <option value="haz">Hazmat / Chemicals</option>
-                  </select>
-                </div>
-              </div>
+                <button className="rounded-xl bg-blue-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-blue-800">Save Fleet</button>
+              </form>
 
-              <div className="p-6 bg-gradient-to-r from-cyan-950/50 to-blue-950/50 rounded-2xl border border-cyan-800/40 flex flex-wrap items-center justify-between gap-4">
-                <div>
-                  <p className="text-xs text-slate-400">Estimated Freight Quote (Excl. GST)</p>
-                  <p className="text-3xl font-black text-cyan-400 font-mono mt-1">₹38,500 <span className="text-xs font-normal text-slate-400">approx.</span></p>
-                </div>
-                <button 
-                  onClick={() => showToast("Quote request submitted to NexaVault Dispatch Team!")}
-                  className="bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-xs px-5 py-3 rounded-xl transition-all shadow-lg shadow-cyan-500/20 active:scale-95"
-                >
-                  Book Freight Quote
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* PAGE 4: MIS DAILY OPERATIONS DASHBOARD (STAFF ONLY) */}
-        {activeTab === 'mis-overview' && (
-          <div className="space-y-8 animate-fade-in">
-            <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-5">
-              <div>
-                <h1 className="text-2xl font-black text-white flex items-center gap-2">
-                  <BarChart3 className="w-6 h-6 text-cyan-400" />
-                  MIS Daily Operations Overview
-                </h1>
-                <p className="text-xs text-slate-400 mt-1">Live fleet distribution metrics & contract breakdown</p>
-              </div>
-              <div className="flex items-center gap-2 text-xs text-slate-400 font-mono bg-slate-900 px-3 py-1.5 rounded-lg border border-slate-800">
-                <Clock className="w-3.5 h-3.5 text-cyan-400" />
-                <span>Last Updated: {new Date().toLocaleTimeString()}</span>
-              </div>
-            </div>
-
-            {/* Fleet Status Summary Cards Grid */}
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
-              <div className="bg-slate-900 border border-slate-800 p-4 rounded-2xl space-y-1">
-                <p className="text-xs text-slate-400 font-medium">On Trip</p>
-                <p className="text-2xl font-black text-blue-400 font-mono">{misStats.onTrip}</p>
-                <div className="text-[10px] text-blue-400/80">En route to Hubs</div>
-              </div>
-
-              <div className="bg-slate-900 border border-slate-800 p-4 rounded-2xl space-y-1">
-                <p className="text-xs text-slate-400 font-medium">Loading Dock</p>
-                <p className="text-2xl font-black text-amber-400 font-mono">{misStats.loading}</p>
-                <div className="text-[10px] text-amber-400/80">Waiting for loading</div>
-              </div>
-
-              <div className="bg-slate-900 border border-slate-800 p-4 rounded-2xl space-y-1">
-                <p className="text-xs text-slate-400 font-medium">Unloading Dock</p>
-                <p className="text-2xl font-black text-purple-400 font-mono">{misStats.unloading}</p>
-                <div className="text-[10px] text-purple-400/80">At destination</div>
-              </div>
-
-              <div className="bg-slate-900 border border-slate-800 p-4 rounded-2xl space-y-1">
-                <p className="text-xs text-slate-400 font-medium">Empty Vessels</p>
-                <p className="text-2xl font-black text-emerald-400 font-mono">{misStats.empty}</p>
-                <div className="text-[10px] text-emerald-400/80">Ready for dispatch</div>
-              </div>
-
-              <div className="bg-slate-900 border border-slate-800 p-4 rounded-2xl space-y-1">
-                <p className="text-xs text-slate-400 font-medium">Driver Off-Duty</p>
-                <p className="text-2xl font-black text-slate-400 font-mono">{misStats.unavailable}</p>
-                <div className="text-[10px] text-slate-400/80">Unavailable</div>
-              </div>
-
-              <div className="bg-slate-900 border border-slate-800 p-4 rounded-2xl space-y-1">
-                <p className="text-xs text-slate-400 font-medium">Accident/Delay</p>
-                <p className="text-2xl font-black text-red-400 font-mono">{misStats.breakdown}</p>
-                <div className="text-[10px] text-red-400/80">Action required</div>
-              </div>
-            </div>
-
-            {/* Recharts Analytics Section */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              
-              {/* Bar Chart: Vehicle Status Distribution */}
-              <div className="bg-slate-900 border border-slate-800 rounded-3xl p-6 space-y-4 shadow-xl">
-                <h3 className="text-base font-bold text-white flex items-center gap-2">
-                  <Activity className="w-4 h-4 text-cyan-400" />
-                  Fleet Operational Status Breakdown
-                </h3>
-                <div className="h-64 w-full">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={misStats.statusChartData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
-                      <XAxis dataKey="name" stroke="#94a3b8" fontSize={11} tickLine={false} />
-                      <YAxis stroke="#94a3b8" fontSize={11} tickLine={false} />
-                      <Tooltip contentStyle={{ backgroundColor: '#0f172a', borderColor: '#334155', borderRadius: '0.75rem', color: '#f8fafc' }} />
-                      <Bar dataKey="count" radius={[6, 6, 0, 0]}>
-                        {misStats.statusChartData.map((entry, index) => (
-                          <Cell key={`cell-${index}`} fill={CHART_COLORS[index % CHART_COLORS.length]} />
-                        ))}
-                      </Bar>
-                    </BarChart>
-                  </ResponsiveContainer>
-                </div>
-              </div>
-
-              {/* Pie Chart: Regular vs Adhoc Trips */}
-              <div className="bg-slate-900 border border-slate-800 rounded-3xl p-6 space-y-4 shadow-xl">
-                <h3 className="text-base font-bold text-white flex items-center gap-2">
-                  <Layers className="w-4 h-4 text-blue-400" />
-                  Contract Type Distribution (Regular vs. Adhoc)
-                </h3>
-                <div className="h-64 w-full flex items-center justify-center">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <PieChart>
-                      <Pie
-                        data={misStats.typeChartData}
-                        cx="50%"
-                        cy="50%"
-                        innerRadius={60}
-                        outerRadius={90}
-                        paddingAngle={5}
-                        dataKey="value"
-                      >
-                        <Cell fill="#3b82f6" />
-                        <Cell fill="#a855f7" />
-                      </Pie>
-                      <Tooltip contentStyle={{ backgroundColor: '#0f172a', borderColor: '#334155', borderRadius: '0.75rem', color: '#f8fafc' }} />
-                      <Legend verticalAlign="bottom" height={36} wrapperStyle={{ color: '#94a3b8', fontSize: '12px' }} />
-                    </PieChart>
-                  </ResponsiveContainer>
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* PAGE 5: FLEET TRACKING & DISPATCH CONTROL (STAFF ONLY) */}
-        {activeTab === 'fleet-control' && (
-          <div className="space-y-6 animate-fade-in">
-            <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-5">
-              <div>
-                <h1 className="text-2xl font-black text-white flex items-center gap-2">
-                  <Truck className="w-6 h-6 text-blue-400" />
-                  Fleet Tracking & Trip Dispatch Master
-                </h1>
-                <p className="text-xs text-slate-400 mt-1">Authorized Staff Portal to manage live trips and vehicles</p>
-              </div>
-
-              <button
-                onClick={() => setShowAddTripModal(true)}
-                className="bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-slate-950 font-black text-xs px-4 py-2.5 rounded-xl transition-all shadow-lg shadow-cyan-500/20 flex items-center gap-2 active:scale-95"
-              >
-                <Plus className="w-4 h-4" /> Add New Trip Dispatch
-              </button>
-            </div>
-
-            {/* Live Vehicles Control Table */}
-            <div className="bg-slate-900 border border-slate-800 rounded-3xl overflow-hidden shadow-2xl">
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
-                  <thead className="bg-slate-950 text-slate-400 font-mono uppercase tracking-wider border-b border-slate-800">
-                    <tr>
-                      <th className="p-4">Trip ID / Vehicle</th>
-                      <th className="p-4">Driver Details</th>
-                      <th className="p-4">Route (Origin → Dest)</th>
-                      <th className="p-4">Cargo / Type</th>
-                      <th className="p-4">Live Status</th>
-                      <th className="p-4 text-right">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-800/60 font-medium">
-                    {trips.map((trip) => (
-                      <tr key={trip.id} className="hover:bg-slate-800/40 transition-colors">
-                        <td className="p-4">
-                          <div className="font-mono text-cyan-400 font-bold">{trip.id}</div>
-                          <div className="text-slate-300 font-mono">{trip.vehicleNo}</div>
-                        </td>
-                        <td className="p-4">
-                          <div className="text-slate-200 font-bold">{trip.driver}</div>
-                          <div className="text-slate-400 flex items-center gap-1 font-mono text-[11px]">
-                            <Phone className="w-3 h-3 text-emerald-400" /> {trip.phone}
-                          </div>
-                        </td>
-                        <td className="p-4">
-                          <div className="text-slate-200">{trip.origin}</div>
-                          <div className="text-slate-400 text-[11px] flex items-center gap-1">
-                            <ArrowRight className="w-3 h-3 text-cyan-500" /> {trip.destination}
-                          </div>
-                        </td>
-                        <td className="p-4">
-                          <div className="text-slate-200">{trip.cargo}</div>
-                          <span className={`inline-block px-2 py-0.5 rounded text-[10px] font-bold mt-1 ${
-                            trip.type === 'Regular' ? 'bg-cyan-950 text-cyan-400 border border-cyan-800' : 'bg-purple-950 text-purple-400 border border-purple-800'
-                          }`}>
-                            {trip.type}
-                          </span>
-                        </td>
-                        <td className="p-4">
-                          <select
-                            value={trip.status}
-                            onChange={(e) => handleUpdateTripStatus(trip.id, e.target.value)}
-                            className="bg-slate-950 border border-slate-700 text-slate-200 text-xs px-2.5 py-1 rounded-lg outline-none focus:border-cyan-500 font-semibold"
-                          >
-                            <option value="On Trip">On Trip</option>
-                            <option value="Waiting for Loading">Waiting for Loading</option>
-                            <option value="Waiting for Unloading">Waiting for Unloading</option>
-                            <option value="Empty">Empty</option>
-                            <option value="Driver Unavailable">Driver Unavailable</option>
-                            <option value="Accident/Breakdown">Accident/Breakdown</option>
-                          </select>
-                        </td>
-                        <td className="p-4 text-right">
-                          <button
-                            onClick={() => handleDeleteTrip(trip.id)}
-                            className="bg-red-500/10 hover:bg-red-500/20 text-red-400 p-2 rounded-xl transition-colors border border-red-500/30"
-                            title="Delete Trip (Staff Only)"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
-                        </td>
-                      </tr>
+              <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+                <h3 className="mb-3 text-lg font-bold text-slate-900">Saved Fleets</h3>
+                {data.fleets.length === 0 ? (
+                  <p className="text-sm text-slate-500">Abhi koi vehicle save nahi hai. Left form se add karein.</p>
+                ) : (
+                  <div className="space-y-2.5 text-sm">
+                    {data.fleets.map((f) => (
+                      <div key={f.id} className="flex justify-between rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
+                        <span><strong>{f.vehicleNo}</strong> · {f.vehicleSize} · {f.driverName || "—"}</span>
+                        <span className="text-slate-500">GPS: {f.gpsDeviceId || "Not Set"}</span>
+                      </div>
                     ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* PAGE 6: BILLING & INVOICING SYSTEM (STAFF ONLY) */}
-        {activeTab === 'invoicing' && (
-          <div className="space-y-6 animate-fade-in">
-            <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-5">
-              <div>
-                <h1 className="text-2xl font-black text-white flex items-center gap-2">
-                  <FileText className="w-6 h-6 text-purple-400" />
-                  Billing & GST Invoicing Ledger
-                </h1>
-                <p className="text-xs text-slate-400 mt-1">Generate invoices, calculate detention & toll adjustments</p>
-              </div>
-
-              <button
-                onClick={() => setShowNewInvoiceModal(true)}
-                className="bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white font-bold text-xs px-4 py-2.5 rounded-xl transition-all shadow-lg shadow-purple-600/20 flex items-center gap-2 active:scale-95"
-              >
-                <Plus className="w-4 h-4" /> Create GST Invoice
-              </button>
-            </div>
-
-            {/* Invoices List Ledger */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              {invoices.map((inv) => (
-                <div key={inv.id} className="bg-slate-900 border border-slate-800 p-6 rounded-3xl space-y-4 shadow-xl flex flex-col justify-between hover:border-slate-700 transition-all">
-                  <div className="space-y-3">
-                    <div className="flex items-center justify-between">
-                      <span className="font-mono text-xs font-bold text-purple-400">{inv.id}</span>
-                      <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
-                        inv.status === 'Paid' ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/30' : 'bg-amber-500/10 text-amber-400 border border-amber-500/30'
-                      }`}>
-                        {inv.status}
-                      </span>
-                    </div>
-
-                    <div>
-                      <h4 className="text-base font-bold text-white">{inv.client}</h4>
-                      <p className="text-xs text-slate-400">Associated Trip: <span className="font-mono text-cyan-400">{inv.tripId}</span></p>
-                    </div>
-
-                    <div className="bg-slate-950 p-3 rounded-xl border border-slate-800 space-y-1.5 text-xs">
-                      <div className="flex justify-between text-slate-400">
-                        <span>Toll Charges:</span>
-                        <span className="font-mono text-slate-200">₹{inv.tolls}</span>
-                      </div>
-                      <div className="flex justify-between text-slate-400">
-                        <span>Detention Fee:</span>
-                        <span className="font-mono text-slate-200">₹{inv.detention}</span>
-                      </div>
-                      <div className="flex justify-between text-slate-400">
-                        <span>GST Amount:</span>
-                        <span className="font-mono text-slate-200">₹{inv.gstAmount.toFixed(0)}</span>
-                      </div>
-                      <div className="flex justify-between font-bold text-slate-100 pt-1.5 border-t border-slate-800">
-                        <span>Total Payable:</span>
-                        <span className="font-mono text-emerald-400 text-sm">₹{inv.amount.toLocaleString()}</span>
-                      </div>
-                    </div>
                   </div>
-
-                  <button
-                    onClick={() => showToast(`Downloading PDF Invoice ${inv.id}...`)}
-                    className="w-full bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-xs py-2 rounded-xl transition-colors border border-slate-700 flex items-center justify-center gap-2 mt-4"
-                  >
-                    <Download className="w-3.5 h-3.5 text-cyan-400" /> Download PDF Invoice
-                  </button>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* PAGE 7: GOOGLE SHEETS & SETTINGS SYNC (STAFF ONLY) */}
-        {activeTab === 'settings' && (
-          <div className="max-w-3xl mx-auto space-y-8 py-4 animate-fade-in">
-            <div className="text-center space-y-2">
-              <h2 className="text-3xl font-extrabold text-white flex items-center justify-center gap-2">
-                <FileSpreadsheet className="w-7 h-7 text-emerald-400" />
-                Google Sheets Sync & MIS Settings
-              </h2>
-              <p className="text-sm text-slate-400">Export trip records to external cloud spreadsheets or backup CSVs</p>
-            </div>
-
-            <div className="bg-slate-900 border border-slate-800 rounded-3xl p-6 lg:p-8 space-y-6 shadow-2xl">
-              <div className="space-y-4">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-2">Google Apps Script Webhook URL</label>
-                  <input
-                    type="text"
-                    placeholder="https://script.google.com/macros/s/.../exec"
-                    className="w-full bg-slate-950 border border-slate-700 rounded-xl px-4 py-3 text-xs font-mono text-slate-200 outline-none focus:border-cyan-500"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-2">Target Spreadsheet ID</label>
-                  <input
-                    type="text"
-                    defaultValue="1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms"
-                    className="w-full bg-slate-950 border border-slate-700 rounded-xl px-4 py-3 text-xs font-mono text-slate-200 outline-none focus:border-cyan-500"
-                  />
-                </div>
+                )}
               </div>
+            </section>
+          )}
 
-              <div className="pt-4 border-t border-slate-800 flex flex-wrap items-center justify-between gap-4">
-                <button
-                  onClick={() => showToast("Google Sheets Sync Triggered Successfully!")}
-                  className="bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs px-5 py-3 rounded-xl transition-all shadow-lg shadow-emerald-600/20 flex items-center gap-2 active:scale-95"
-                >
-                  <RefreshCw className="w-4 h-4" /> Trigger Immediate Sync
-                </button>
-
-                <button
-                  onClick={() => showToast("CSV Export downloaded to desktop!")}
-                  className="bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs px-5 py-3 rounded-xl border border-slate-700 transition-all flex items-center gap-2 active:scale-95"
-                >
-                  <Download className="w-4 h-4 text-cyan-400" /> Export Full Fleet Backup (CSV)
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
-
-      </main>
-
-      {}
-      {showLoginModal && (
-        <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-4 animate-fade-in">
-          <div className="bg-slate-900 border border-slate-800 p-6 lg:p-8 rounded-3xl max-w-sm w-full space-y-6 shadow-2xl relative">
-            <div className="w-12 h-12 rounded-2xl bg-cyan-500/10 border border-cyan-500/30 text-cyan-400 flex items-center justify-center mx-auto">
-              <Shield className="w-6 h-6" />
-            </div>
-
-            <div className="text-center space-y-1">
-              <h3 className="text-xl font-extrabold text-white">Staff Verification</h3>
-              <p className="text-xs text-slate-400">Enter Security PIN to unlock operational tools</p>
-            </div>
-
-            <form onSubmit={handleLoginSubmit} className="space-y-4">
-              <div>
-                <input
-                  type="password"
-                  maxLength={4}
-                  placeholder="Enter PIN (Default: 1234)"
-                  value={pinInput}
-                  onChange={(e) => setPinInput(e.target.value)}
-                  className="w-full bg-slate-950 border border-slate-700 rounded-xl py-3 text-center text-xl tracking-widest font-mono text-cyan-400 outline-none focus:border-cyan-500"
-                  autoFocus
-                />
-                {pinError && <p className="text-xs text-red-400 font-medium text-center mt-2">{pinError}</p>}
-              </div>
-
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  onClick={() => setShowLoginModal(false)}
-                  className="flex-1 bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs py-2.5 rounded-xl border border-slate-700 transition-colors"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="flex-1 bg-gradient-to-r from-cyan-500 to-blue-600 text-slate-950 font-black text-xs py-2.5 rounded-xl transition-all shadow-lg shadow-cyan-500/20 active:scale-95"
-                >
-                  Authorize
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {}
-      {showAddTripModal && (
-        <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-4 animate-fade-in">
-          <div className="bg-slate-900 border border-slate-800 p-6 lg:p-8 rounded-3xl max-w-lg w-full space-y-6 shadow-2xl">
-            <div className="flex items-center justify-between border-b border-slate-800 pb-4">
-              <h3 className="text-lg font-bold text-white flex items-center gap-2">
-                <Truck className="w-5 h-5 text-cyan-400" /> Dispatch New Fleet Trip
-              </h3>
-              <button onClick={() => setShowAddTripModal(false)} className="text-slate-400 hover:text-white">✕</button>
-            </div>
-
-            <form onSubmit={handleAddTripSubmit} className="space-y-4">
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1">Vehicle Registration Number</label>
-                  <input
-                    type="text"
-                    placeholder="MH-12-AB-1234"
-                    value={newTrip.vehicleNo}
-                    onChange={(e) => setNewTrip({ ...newTrip, vehicleNo: e.target.value })}
-                    className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs font-mono text-slate-100 outline-none focus:border-cyan-500"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1">Driver Name</label>
-                  <input
-                    type="text"
-                    placeholder="Driver Full Name"
-                    value={newTrip.driver}
-                    onChange={(e) => setNewTrip({ ...newTrip, driver: e.target.value })}
-                    className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-100 outline-none focus:border-cyan-500"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1">Driver Phone Number</label>
-                  <input
-                    type="text"
-                    placeholder="+91 98765 00000"
-                    value={newTrip.phone}
-                    onChange={(e) => setNewTrip({ ...newTrip, phone: e.target.value })}
-                    className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-100 outline-none focus:border-cyan-500"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1">Contract Classification</label>
-                  <select
-                    value={newTrip.type}
-                    onChange={(e) => setNewTrip({ ...newTrip, type: e.target.value })}
-                    className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-100 outline-none focus:border-cyan-500"
-                  >
-                    <option value="Regular">Regular Contract</option>
-                    <option value="Adhoc">Adhoc Spot Trip</option>
+          {portalTab === "client" && (
+            <section className="grid gap-8 lg:grid-cols-2">
+              <form onSubmit={addClient} className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+                <h2 className="text-lg font-bold text-slate-900">Add Client Master (GST & Cost Center)</h2>
+                <div className="grid gap-3.5 sm:grid-cols-2">
+                  <input required placeholder="Client Display Name" value={clientForm.name} onChange={(e) => setClientForm({ ...clientForm, name: e.target.value })} className="rounded-lg border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm" />
+                  <input placeholder="Legal Billing Name" value={clientForm.legalName} onChange={(e) => setClientForm({ ...clientForm, legalName: e.target.value })} className="rounded-lg border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm" />
+                  <input placeholder="GSTIN" value={clientForm.gstin} onChange={(e) => setClientForm({ ...clientForm, gstin: e.target.value })} className="rounded-lg border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm" />
+                  <input placeholder="State Code (e.g. 06, 07, 09)" value={clientForm.stateCode} onChange={(e) => setClientForm({ ...clientForm, stateCode: e.target.value })} className="rounded-lg border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm" />
+                  <input placeholder="Cost Code" value={clientForm.costCode} onChange={(e) => setClientForm({ ...clientForm, costCode: e.target.value })} className="rounded-lg border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm" />
+                  <input placeholder="Cost Center" value={clientForm.costCenter} onChange={(e) => setClientForm({ ...clientForm, costCenter: e.target.value })} className="rounded-lg border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm" />
+                  <input placeholder="SAC Code (9965 / 9964)" value={clientForm.sacCode} onChange={(e) => setClientForm({ ...clientForm, sacCode: e.target.value })} className="rounded-lg border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm" />
+                  <select value={clientForm.rcmApplicable} onChange={(e) => setClientForm({ ...clientForm, rcmApplicable: e.target.value })} className="rounded-lg border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm">
+                    <option value="Yes">RCM: Yes</option>
+                    <option value="No">RCM: No (Forward Charge)</option>
                   </select>
                 </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1">Origin City/Hub</label>
-                  <input
-                    type="text"
-                    placeholder="e.g. Mumbai Port"
-                    value={newTrip.origin}
-                    onChange={(e) => setNewTrip({ ...newTrip, origin: e.target.value })}
-                    className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-100 outline-none focus:border-cyan-500"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1">Destination Hub</label>
-                  <input
-                    type="text"
-                    placeholder="e.g. Delhi NCR ICD"
-                    value={newTrip.destination}
-                    onChange={(e) => setNewTrip({ ...newTrip, destination: e.target.value })}
-                    className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-100 outline-none focus:border-cyan-500"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1">Cargo Description</label>
-                  <input
-                    type="text"
-                    placeholder="e.g. Automotive Spare Parts"
-                    value={newTrip.cargo}
-                    onChange={(e) => setNewTrip({ ...newTrip, cargo: e.target.value })}
-                    className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-100 outline-none focus:border-cyan-500"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1">Estimated Delivery Date</label>
-                  <input
-                    type="date"
-                    value={newTrip.estDelivery}
-                    onChange={(e) => setNewTrip({ ...newTrip, estDelivery: e.target.value })}
-                    className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-100 outline-none focus:border-cyan-500"
-                  />
-                </div>
+                <textarea placeholder="Billing Address" value={clientForm.billingAddress} onChange={(e) => setClientForm({ ...clientForm, billingAddress: e.target.value })} className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm" rows={2} />
+                <button className="rounded-xl bg-blue-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-blue-800">Save Client</button>
+              </form>
+
+              <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+                <h3 className="mb-3 text-lg font-bold text-slate-900">Saved Clients</h3>
+                {data.clients.length === 0 ? (
+                  <p className="text-sm text-slate-500">Abhi koi client save nahi hai.</p>
+                ) : (
+                  <div className="space-y-2.5 text-sm">
+                    {data.clients.map((c) => (
+                      <div key={c.id} className="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
+                        <div className="font-bold text-slate-900">{c.name} <span className="text-xs text-blue-700">({c.gstin || "No GSTIN"})</span></div>
+                        <div className="text-xs text-slate-600">Cost Code: {c.costCode || "—"} · Cost Center: {c.costCenter || "—"} · SAC {c.sacCode}</div>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
+            </section>
+          )}
 
-              <div className="flex gap-2 pt-4 border-t border-slate-800">
-                <button
-                  type="button"
-                  onClick={() => setShowAddTripModal(false)}
-                  className="flex-1 bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs py-2.5 rounded-xl border border-slate-700 transition-colors"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="flex-1 bg-gradient-to-r from-cyan-500 to-blue-600 text-slate-950 font-black text-xs py-2.5 rounded-xl transition-all shadow-lg shadow-cyan-500/20 active:scale-95"
-                >
-                  Log & Dispatch Trip
-                </button>
+          {portalTab === "location" && (
+            <section className="grid gap-8 lg:grid-cols-2">
+              <form onSubmit={addLocation} className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+                <h2 className="text-lg font-bold text-slate-900">Add Location Master</h2>
+                <div className="grid gap-3.5 sm:grid-cols-2">
+                  <input required placeholder="Hub / Location Name" value={locationForm.hubName} onChange={(e) => setLocationForm({ ...locationForm, hubName: e.target.value })} className="rounded-lg border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm" />
+                  <input placeholder="City" value={locationForm.city} onChange={(e) => setLocationForm({ ...locationForm, city: e.target.value })} className="rounded-lg border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm" />
+                  <input placeholder="State" value={locationForm.state} onChange={(e) => setLocationForm({ ...locationForm, state: e.target.value })} className="rounded-lg border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm" />
+                  <input placeholder="Pincode" value={locationForm.pincode} onChange={(e) => setLocationForm({ ...locationForm, pincode: e.target.value })} className="rounded-lg border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm" />
+                  <input placeholder="Standard KM" value={locationForm.standardKm} onChange={(e) => setLocationForm({ ...locationForm, standardKm: e.target.value })} className="rounded-lg border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm" />
+                </div>
+                <button className="rounded-xl bg-blue-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-blue-800">Save Location</button>
+              </form>
+
+              <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+                <h3 className="mb-3 text-lg font-bold text-slate-900">Saved Locations</h3>
+                {data.locations.length === 0 ? (
+                  <p className="text-sm text-slate-500">Abhi koi location save nahi hai.</p>
+                ) : (
+                  <div className="space-y-2.5 text-sm">
+                    {data.locations.map((l) => (
+                      <div key={l.id} className="flex justify-between rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
+                        <span><strong>{l.hubName}</strong> · {l.city || "—"}</span>
+                        <span className="text-slate-500">{l.standardKm ? `${l.standardKm} km` : ""}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
-            </form>
-          </div>
-        </div>
-      )}
+            </section>
+          )}
 
-      {}
-      {showNewInvoiceModal && (
-        <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-4 animate-fade-in">
-          <div className="bg-slate-900 border border-slate-800 p-6 lg:p-8 rounded-3xl max-w-md w-full space-y-6 shadow-2xl">
-            <div className="flex items-center justify-between border-b border-slate-800 pb-4">
-              <h3 className="text-lg font-bold text-white flex items-center gap-2">
-                <FileText className="w-5 h-5 text-purple-400" /> Generate GST Invoice
-              </h3>
-              <button onClick={() => setShowNewInvoiceModal(false)} className="text-slate-400 hover:text-white">✕</button>
-            </div>
-
-            <form onSubmit={handleCreateInvoice} className="space-y-4">
-              <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1">Select Active Trip ID</label>
-                <select
-                  value={newInvoice.tripId}
-                  onChange={(e) => setNewInvoice({ ...newInvoice, tripId: e.target.value })}
-                  className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs font-mono text-slate-100 outline-none focus:border-cyan-500"
-                >
-                  <option value="">-- Choose Consignment --</option>
-                  {trips.map(t => (
-                    <option key={t.id} value={t.id}>{t.id} ({t.origin} → {t.destination})</option>
-                  ))}
+          {portalTab === "trip" && (
+            <form onSubmit={addTrip} className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+              <h2 className="text-lg font-bold text-slate-900">Create New Trip (Auto-Filled from Masters)</h2>
+              <div className="grid gap-3.5 sm:grid-cols-3">
+                <input required placeholder="LR / Docket No" value={tripForm.lrNo} onChange={(e) => setTripForm({ ...tripForm, lrNo: e.target.value })} className="rounded-lg border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm" />
+                <input type="date" value={tripForm.tripDate} onChange={(e) => setTripForm({ ...tripForm, tripDate: e.target.value })} className="rounded-lg border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm" />
+                <select required value={tripForm.fleetId} onChange={(e) => setTripForm({ ...tripForm, fleetId: e.target.value })} className="rounded-lg border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm">
+                  <option value="">Select Fleet</option>
+                  {data.fleets.map((f) => <option key={f.id} value={f.id}>{f.vehicleNo} ({f.vehicleSize})</option>)}
+                </select>
+                <select required value={tripForm.clientId} onChange={(e) => setTripForm({ ...tripForm, clientId: e.target.value })} className="rounded-lg border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm">
+                  <option value="">Select Client</option>
+                  {data.clients.map((c) => <option key={c.id} value={c.id}>{c.name} · {c.costCenter || "No CC"}</option>)}
+                </select>
+                <select value={tripForm.originId} onChange={(e) => setTripForm({ ...tripForm, originId: e.target.value })} className="rounded-lg border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm">
+                  <option value="">Select Origin</option>
+                  {data.locations.map((l) => <option key={l.id} value={l.id}>{l.hubName}</option>)}
+                </select>
+                <select value={tripForm.destinationId} onChange={(e) => setTripForm({ ...tripForm, destinationId: e.target.value })} className="rounded-lg border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm">
+                  <option value="">Select Destination</option>
+                  {data.locations.map((l) => <option key={l.id} value={l.id}>{l.hubName}</option>)}
+                </select>
+                <input type="number" placeholder="Boxes" value={tripForm.boxes} onChange={(e) => setTripForm({ ...tripForm, boxes: e.target.value })} className="rounded-lg border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm" />
+                <input type="number" placeholder="Freight Amount (INR)" value={tripForm.freightAmount} onChange={(e) => setTripForm({ ...tripForm, freightAmount: e.target.value })} className="rounded-lg border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm" />
+                <select value={tripForm.status} onChange={(e) => setTripForm({ ...tripForm, status: e.target.value })} className="rounded-lg border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm">
+                  <option value="Created">Created</option>
+                  <option value="In Transit">In Transit</option>
+                  <option value="Delivered">Delivered</option>
                 </select>
               </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1">Client Business Name</label>
-                <input
-                  type="text"
-                  placeholder="Acro Tech Logistics Pvt Ltd"
-                  value={newInvoice.client}
-                  onChange={(e) => setNewInvoice({ ...newInvoice, client: e.target.value })}
-                  className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-100 outline-none focus:border-cyan-500"
-                />
+              <div className="rounded-xl border border-blue-200 bg-blue-50 p-3.5 text-xs text-blue-900">
+                Auto-Linked: Size <strong>{selectedFleet?.vehicleSize || "—"}</strong> · GSTIN <strong>{selectedClient?.gstin || "—"}</strong> · Cost Code <strong>{selectedClient?.costCode || "—"}</strong> · Cost Center <strong>{selectedClient?.costCenter || "—"}</strong>
               </div>
-
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1">Base Freight Charges (₹)</label>
-                  <input
-                    type="number"
-                    value={newInvoice.baseAmount}
-                    onChange={(e) => setNewInvoice({ ...newInvoice, baseAmount: e.target.value })}
-                    className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs font-mono text-slate-100 outline-none focus:border-cyan-500"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1">Detention Charge (₹)</label>
-                  <input
-                    type="number"
-                    value={newInvoice.detention}
-                    onChange={(e) => setNewInvoice({ ...newInvoice, detention: e.target.value })}
-                    className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs font-mono text-slate-100 outline-none focus:border-cyan-500"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1">Fastag Toll Pass-through (₹)</label>
-                  <input
-                    type="number"
-                    value={newInvoice.tolls}
-                    onChange={(e) => setNewInvoice({ ...newInvoice, tolls: e.target.value })}
-                    className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs font-mono text-slate-100 outline-none focus:border-cyan-500"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1">GST Tax Rate (%)</label>
-                  <select
-                    value={newInvoice.gstRate}
-                    onChange={(e) => setNewInvoice({ ...newInvoice, gstRate: parseFloat(e.target.value) })}
-                    className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-100 outline-none focus:border-cyan-500"
-                  >
-                    <option value={18}>18% Standard GST</option>
-                    <option value={12}>12% Transport Rate</option>
-                    <option value={5}>5% Reverse Charge</option>
-                  </select>
-                </div>
-              </div>
-
-              <div className="flex gap-2 pt-4 border-t border-slate-800">
-                <button
-                  type="button"
-                  onClick={() => setShowNewInvoiceModal(false)}
-                  className="flex-1 bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs py-2.5 rounded-xl border border-slate-700 transition-colors"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="flex-1 bg-gradient-to-r from-purple-600 to-indigo-600 text-white font-black text-xs py-2.5 rounded-xl transition-all shadow-lg shadow-purple-600/20 active:scale-95"
-                >
-                  Generate Invoice
-                </button>
-              </div>
+              <button className="rounded-xl bg-blue-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-blue-800">Add Trip to MIS</button>
             </form>
-          </div>
-        </div>
+          )}
+
+          {portalTab === "mis" && (
+            <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-lg font-bold text-slate-900">MIS Ledger (Billing Ready)</h2>
+                <button onClick={exportMisCsv} className="rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700">
+                  Export MIS CSV
+                </button>
+              </div>
+              {data.trips.length === 0 ? (
+                <p className="text-sm text-slate-500">Abhi koi trip entry nahi hai. Pehle Masters aur New Trip add karein.</p>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead className="border-b border-slate-200 bg-slate-50 text-slate-600">
+                      <tr>
+                        <th className="py-2.5 px-3">LR No</th>
+                        <th className="py-2.5 px-3">Vehicle</th>
+                        <th className="py-2.5 px-3">Client</th>
+                        <th className="py-2.5 px-3">Cost Code / Center</th>
+                        <th className="py-2.5 px-3">Route</th>
+                        <th className="py-2.5 px-3">Boxes</th>
+                        <th className="py-2.5 px-3">Freight</th>
+                        <th className="py-2.5 px-3">GPS</th>
+                        <th className="py-2.5 px-3">Status</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {data.trips.map((t) => (
+                        <tr key={t.id} className="border-b border-slate-100">
+                          <td className="py-2.5 px-3 font-bold">{t.lrNo}</td>
+                          <td className="py-2.5 px-3">{t.vehicleNo} ({t.vehicleSize})</td>
+                          <td className="py-2.5 px-3">{t.clientName}</td>
+                          <td className="py-2.5 px-3">{t.costCode || "—"} / {t.costCenter || "—"}</td>
+                          <td className="py-2.5 px-3">{t.origin} → {t.destination}</td>
+                          <td className="py-2.5 px-3">{t.boxes}</td>
+                          <td className="py-2.5 px-3">₹{t.freightAmount}</td>
+                          <td className="py-2.5 px-3">{t.gpsStatus}</td>
+                          <td className="py-2.5 px-3">{t.status}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </section>
+          )}
+
+          {portalTab === "backup" && (
+            <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6 text-sm shadow-sm">
+              <h2 className="text-lg font-bold text-slate-900">Local Backup & Next Integrations</h2>
+              <p className="text-slate-600">
+                Registered Org Users: <strong>{orgUsers.length}</strong>. Next phase mein Supabase/PostgreSQL, GPS API, Zoho Mail/WhatsApp MIS, aur WhatsApp AI Agent webhook connect karenge.
+              </p>
+              <div className="flex flex-wrap gap-3">
+                <button onClick={exportJsonBackup} className="rounded-xl bg-blue-700 px-4 py-2.5 font-semibold text-white">
+                  Download JSON Backup
+                </button>
+                <label className="cursor-pointer rounded-xl border border-slate-300 bg-slate-50 px-4 py-2.5 font-semibold text-slate-700 hover:bg-slate-100">
+                  Restore JSON Backup
+                  <input type="file" accept="application/json" onChange={importJsonBackup} className="hidden" />
+                </label>
+              </div>
+            </section>
+          )}
+        </main>
+      ) : (
+        /* Spacious Bright Enterprise Public Website */
+        <main id="top">
+          {/* Hero Section with Logistics Background Image */}
+          <section
+            className="relative overflow-hidden border-b border-slate-200 bg-cover bg-center"
+            style={{ backgroundImage: `url(${heroBg})` }}
+          >
+            <div className="bg-slate-900/70 backdrop-blur-[1px]">
+              <div className="mx-auto max-w-7xl px-6 py-24 sm:py-28">
+                <div className="max-w-3xl space-y-6">
+                  <span className="inline-block rounded-full bg-amber-400/20 px-4 py-1.5 text-xs font-bold uppercase tracking-widest text-amber-300 ring-1 ring-amber-400/40">
+                    Pan-India Commercial Surface Transport · 500+ Fleet Network
+                  </span>
+                  <h1 className="text-4xl font-extrabold leading-tight text-white sm:text-6xl">
+                    Enterprise Freight & Linehaul Logistics Built for Reliability
+                  </h1>
+                  <p className="text-lg leading-relaxed text-slate-200">
+                    NexaVault Logistics powers dedicated and on-demand FTL transportation (20ft, 22ft & multi-axle fleets) for India’s leading e-commerce, retail, and automotive enterprises—backed by transparent MIS and GST-compliant billing.
+                  </p>
+                  <div className="flex flex-wrap gap-4 pt-2">
+                    <a
+                      href="#contact"
+                      className="rounded-xl bg-emerald-500 px-6 py-3.5 text-sm font-bold text-slate-950 shadow-lg hover:bg-emerald-400"
+                    >
+                      Quick WhatsApp Enquiry
+                    </a>
+                    <a
+                      href="#track"
+                      className="rounded-xl bg-white px-6 py-3.5 text-sm font-bold text-slate-900 shadow-lg hover:bg-slate-100"
+                    >
+                      Track Consignment (LR)
+                    </a>
+                  </div>
+                </div>
+
+                {/* Key Metrics Bar */}
+                <div className="mt-14 grid grid-cols-2 gap-4 sm:grid-cols-4">
+                  {[
+                    ["500+", "Active Fleet Capacity"],
+                    ["20ft & 22ft", "Core Container Specs"],
+                    ["Pan-India", "Hub-to-Hub Corridors"],
+                    ["100%", "Cost-Center MIS & GST"],
+                  ].map(([stat, label]) => (
+                    <div
+                      key={label}
+                      className="rounded-2xl border border-white/15 bg-white/10 p-5 backdrop-blur-md"
+                    >
+                      <div className="text-2xl font-extrabold text-amber-300 sm:text-3xl">{stat}</div>
+                      <div className="mt-1 text-xs font-medium text-slate-200">{label}</div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* About & Vision */}
+          <section id="vision" className="mx-auto max-w-7xl px-6 py-20">
+            <div className="max-w-2xl">
+              <div className="text-xs font-bold uppercase tracking-widest text-blue-700">
+                Who We Are & Our Vision
+              </div>
+              <h2 className="mt-2 text-3xl font-extrabold text-slate-900 sm:text-4xl">
+                Disciplined Fleet Execution & Transparent Supply Chain Governance
+              </h2>
+            </div>
+
+            <div className="mt-10 grid gap-8 md:grid-cols-3">
+              <div className="rounded-2xl border border-slate-200 bg-white p-8 shadow-sm">
+                <div className="text-xs font-bold uppercase tracking-wider text-blue-700">Our Vision</div>
+                <h3 className="mt-2 text-xl font-bold text-slate-900">
+                  India’s Most Accountable Logistics Partner
+                </h3>
+                <p className="mt-3 text-sm leading-relaxed text-slate-600">
+                  To empower enterprises with predictable transit times, zero-excuse vehicle placement, and audit-ready billing across every national logistics corridor.
+                </p>
+              </div>
+
+              <div className="rounded-2xl border border-slate-200 bg-white p-8 shadow-sm">
+                <div className="text-xs font-bold uppercase tracking-wider text-blue-700">Core Services</div>
+                <h3 className="mt-2 text-xl font-bold text-slate-900">
+                  FTL, Dedicated Lanes & Hub Transfers
+                </h3>
+                <p className="mt-3 text-sm leading-relaxed text-slate-600">
+                  Scheduled milk-runs, dark-store replenishment, primary linehaul, and contract fleet deployment with vetted drivers and GPS visibility.
+                </p>
+              </div>
+
+              <div className="rounded-2xl border border-slate-200 bg-white p-8 shadow-sm">
+                <div className="text-xs font-bold uppercase tracking-wider text-blue-700">Financial Precision</div>
+                <h3 className="mt-2 text-xl font-bold text-slate-900">
+                  GST, Cost Code & Cost Center MIS
+                </h3>
+                <p className="mt-3 text-sm leading-relaxed text-slate-600">
+                  Every trip is mapped to client GSTIN, billing address, SAC code, and cost center so monthly reconciliations close smoothly without disputes.
+                </p>
+              </div>
+            </div>
+          </section>
+
+          {/* Clients with Logos */}
+          <section id="clients" className="border-y border-slate-200 bg-white py-20">
+            <div className="mx-auto max-w-7xl px-6">
+              <div className="text-center">
+                <div className="text-xs font-bold uppercase tracking-widest text-blue-700">
+                  Enterprise Trust
+                </div>
+                <h2 className="mt-2 text-3xl font-extrabold text-slate-900 sm:text-4xl">
+                  Trusted by Industry Leaders
+                </h2>
+                <p className="mx-auto mt-3 max-w-2xl text-sm text-slate-600">
+                  Delivering high-uptime surface transport for leading e-commerce, express logistics, retail, and automotive enterprises.
+                </p>
+              </div>
+
+              <div className="mt-12 grid grid-cols-2 gap-6 sm:grid-cols-4">
+                {CLIENTS_LIST.map((client) => (
+                  <ClientLogoCard key={client.name} client={client} />
+                ))}
+              </div>
+            </div>
+          </section>
+
+          {/* Leadership & Operations Team */}
+          <section id="team" className="mx-auto max-w-7xl px-6 py-20">
+            <div className="max-w-2xl">
+              <div className="text-xs font-bold uppercase tracking-widest text-blue-700">
+                Governance & Execution
+              </div>
+              <h2 className="mt-2 text-3xl font-extrabold text-slate-900 sm:text-4xl">
+                Board of Directors & Leadership Team
+              </h2>
+            </div>
+
+            {/* Board of Directors */}
+            <div className="mt-10">
+              <h3 className="mb-4 text-xs font-bold uppercase tracking-wider text-slate-500">
+                Board of Directors
+              </h3>
+              <div className="grid gap-6 md:grid-cols-3">
+                {BOARD_DIRECTORS.map((m) => (
+                  <div key={m.name} className="rounded-2xl border border-slate-200 bg-white p-7 shadow-sm">
+                    <span className="inline-block rounded-md bg-blue-50 px-2.5 py-1 text-xs font-bold text-blue-700">
+                      Board of Directors
+                    </span>
+                    <h4 className="mt-3 text-xl font-bold text-slate-900">{m.name}</h4>
+                    <div className="mt-1 text-sm font-semibold text-slate-700">{m.role}</div>
+                    <p className="mt-3 text-sm leading-relaxed text-slate-600">{m.focus}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Core Leadership */}
+            <div className="mt-10">
+              <h3 className="mb-4 text-xs font-bold uppercase tracking-wider text-slate-500">
+                Core Leadership
+              </h3>
+              <div className="grid gap-6 md:grid-cols-2">
+                {CORE_LEADERSHIP.map((m) => (
+                  <div key={m.name} className="rounded-2xl border border-slate-200 bg-white p-7 shadow-sm">
+                    <span className="inline-block rounded-md bg-amber-50 px-2.5 py-1 text-xs font-bold text-amber-800">
+                      Core Leadership
+                    </span>
+                    <h4 className="mt-3 text-xl font-bold text-slate-900">{m.name}</h4>
+                    <div className="mt-1 text-sm font-semibold text-slate-700">{m.role}</div>
+                    <p className="mt-3 text-sm leading-relaxed text-slate-600">{m.focus}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Operations Desk */}
+            <div className="mt-10">
+              <h3 className="mb-4 text-xs font-bold uppercase tracking-wider text-slate-500">
+                Operations & Fleet Execution Desk
+              </h3>
+              <div className="grid gap-6 md:grid-cols-3">
+                {OPS_TEAM.map((op) => (
+                  <div key={op.name} className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+                    <h4 className="text-lg font-bold text-slate-900">{op.name}</h4>
+                    <div className="mt-1 text-xs font-semibold text-blue-700">{op.role}</div>
+                    <p className="mt-2.5 text-sm text-slate-600">{op.focus}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </section>
+           {/* Public LR Tracker & Direct WhatsApp Query */}
+          <section id="track" className="border-t border-slate-200 bg-white py-20">
+            <div className="mx-auto grid max-w-7xl grid-cols-1 gap-10 px-6">
+              {/* Public LR Tracker */}
+              {/* Direct WhatsApp Enquiry */}
+              <div id="contact" className="space-y-4 rounded-2xl border border-slate-200 bg-slate-50 p-8">
+                <div className="text-xs font-bold uppercase tracking-widest text-emerald-700">
+                  24×7 Dispatch & Commercial Desk
+                </div>
+                <h2 className="text-2xl font-extrabold text-slate-900">
+                  Direct WhatsApp Business Query
+                </h2>
+                <form onSubmit={sendWhatsAppQuery} className="space-y-3.5">
+                  <div className="grid gap-3.5 sm:grid-cols-2">
+                    <input required placeholder="Your Company Name" value={waQuery.company} onChange={(e) => setWaQuery({ ...waQuery, company: e.target.value })} className="rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm" />
+                    <input required placeholder="Phone / WhatsApp No" value={waQuery.phone} onChange={(e) => setWaQuery({ ...waQuery, phone: e.target.value })} className="rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm" />
+                    <input placeholder="Origin → Destination" value={waQuery.lane} onChange={(e) => setWaQuery({ ...waQuery, lane: e.target.value })} className="rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm" />
+                    <select value={waQuery.vehicleSize} onChange={(e) => setWaQuery({ ...waQuery, vehicleSize: e.target.value })} className="rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm">
+                      <option value="20ft">20ft Fleet</option>
+                      <option value="22ft">22ft Fleet</option>
+                      <option value="32ft">32ft Fleet</option>
+                      <option value="Dedicated Contract">Dedicated Contract</option>
+                    </select>
+                  </div>
+                  <textarea placeholder="Load details, boxes, frequency..." value={waQuery.message} onChange={(e) => setWaQuery({ ...waQuery, message: e.target.value })} className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm" rows={2} />
+                  <button className="w-full rounded-xl bg-emerald-600 py-3 text-sm font-bold text-white shadow-sm hover:bg-emerald-700">
+                    Send Query on WhatsApp
+                  </button>
+                </form>
+              </div>
+            </div>
+          </section>
+
+          {/* Clean Corporate Footer */}
+         <footer className="border-t border-slate-200 bg-white text-sm text-slate-600">
+  <div className="mx-auto grid max-w-7xl gap-10 px-6 py-14 sm:grid-cols-2 lg:grid-cols-4">
+    <div className="space-y-3">
+      <div className="flex items-center gap-3">
+        <img src="/logo.png" alt="NexaVault Logistics" className="h-20 w-auto max-w-[240px] object-contain sm:h-20" />
+        <span className="text-base font-extrabold text-slate-900">NexaVault Logistics</span>
+      </div>
+      <p className="text-xs leading-relaxed text-slate-600">
+        Enterprise surface transport and supply chain execution across India
+      </p>
+    </div>
+
+    <div className="space-y-2.5">
+      <div className="text-xs font-bold uppercase tracking-wider text-slate-900">Company</div>
+      <ul className="space-y-2 text-xs">
+        <li><a href="#top" className="hover:text-blue-700">Home</a></li>
+        <li><a href="#vision" className="hover:text-blue-700">About &amp; Vision</a></li>
+        <li><a href="#clients" className="hover:text-blue-700">Enterprise Clients</a></li>
+        <li><a href="#team" className="hover:text-blue-700">Board &amp; Leadership</a></li>
+        <li><a href="#contact" className="hover:text-blue-700">Business Enquiry</a></li>
+      </ul>
+    </div>
+
+    <div className="space-y-2.5">
+      <div className="text-xs font-bold uppercase tracking-wider text-slate-900">Capabilities</div>
+      <ul className="space-y-2 text-xs">
+        <li>Dedicated FTL &amp; Linehaul</li>
+        <li>Hub Transfers &amp; Milk-Runs</li>
+        <li>Cost-Center MIS &amp; Reconciliation</li>
+        <li>GST &amp; SAC Compliant Invoicing</li>
+      </ul>
+    </div>
+
+    <div className="space-y-2.5">
+      <div className="text-xs font-bold uppercase tracking-wider text-slate-900">Contact &amp; Desk</div>
+      <div className="space-y-1.5 text-xs">
+        <div>business@nexavaultlogistics.com</div>
+        <div>+91 92893 02010 ·</div>
+        <div> Gurgaon · Haryana Corridors</div>
+      </div>
+    </div>
+  </div>
+
+  <div className="border-t border-slate-200 bg-slate-50">
+    <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-6 py-4 text-xs text-slate-500">
+      <div>© 2026 NexaVault Logistics. All rights reserved.</div>
+      <div className="flex flex-wrap items-center justify-center gap-10">
+        <a href="#vision" className="hover:text-slate-800">Privacy Notice</a>
+        <a href="#vision" className="hover:text-slate-800">Terms of Carriage</a>
+        <span>www.nexavaultlogistics.com</span>
+      </div>
+    </div>
+  </div>
+</footer>
+        </main>
       )}
 
-      {/* Footer */}
-      <footer className="mt-auto border-t border-slate-900 bg-slate-950 px-6 py-4 text-center text-xs text-slate-400">
-        <p>© 2025 NexaVault Logistics Systems Inc. All rights reserved. Role-Based Security Enforcement Enabled.</p>
-      </footer>
+      {/* Single Combined Staff Portal Modal (Login + Sign Up) */}
+      {showAuthModal && !staffUser && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs">
+          <form onSubmit={handleAuthSubmit} className="w-full max-w-md space-y-4 rounded-2xl border border-slate-200 bg-white p-7 shadow-xl">
+            <div className="flex items-center justify-between">
+              <h2 className="text-xl font-bold text-slate-900">
+                NexaVault Staff Portal
+              </h2>
+              <button type="button" onClick={() => setShowAuthModal(false)} className="text-slate-400 hover:text-slate-700">
+                ✕
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 gap-1.5 rounded-xl bg-slate-100 p-1 text-xs">
+              <button
+                type="button"
+                onClick={() => { setAuthMode("login"); setAuthError(""); }}
+                className={`rounded-lg py-2 font-bold ${authMode === "login" ? "bg-blue-700 text-white shadow-xs" : "text-slate-600"}`}
+              >
+                Staff Login
+              </button>
+              <button
+                type="button"
+                onClick={() => { setAuthMode("signup"); setAuthError(""); }}
+                className={`rounded-lg py-2 font-bold ${authMode === "signup" ? "bg-blue-700 text-white shadow-xs" : "text-slate-600"}`}
+              >
+                New Staff Sign Up
+              </button>
+            </div>
+
+            {authMode === "signup" && (
+              <>
+                <input required placeholder="Full Name" value={authForm.fullName} onChange={(e) => setAuthForm({ ...authForm, fullName: e.target.value })} className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm" />
+                <select value={authForm.role} onChange={(e) => setAuthForm({ ...authForm, role: e.target.value })} className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm">
+                  <option value="Director / Admin">Director / Admin</option>
+                  <option value="Business Analyst & Billing">Business Analyst & Billing</option>
+                  <option value="Finance & Payroll">Finance & Payroll</option>
+                  <option value="MIS Executive">MIS Executive</option>
+                  <option value="Operations">Operations</option>
+                </select>
+              </>
+            )}
+
+            <input
+              type="email"
+              required
+              placeholder="name@nexavaultlogistics.com"
+              value={authForm.email}
+              onChange={(e) => setAuthForm({ ...authForm, email: e.target.value })}
+              className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm"
+            />
+            <input
+              type="password"
+              required
+              placeholder="Password (min 8 chars)"
+              value={authForm.password}
+              onChange={(e) => setAuthForm({ ...authForm, password: e.target.value })}
+              className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm"
+            />
+            {authMode === "signup" && (
+              <input
+                type="password"
+                required
+                placeholder="Confirm Password"
+                value={authForm.confirmPassword}
+                onChange={(e) => setAuthForm({ ...authForm, confirmPassword: e.target.value })}
+                className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm"
+              />
+            )}
+
+            {authError && <p className="text-xs font-medium text-rose-600">{authError}</p>}
+
+            <button className="w-full rounded-xl bg-blue-700 py-3 text-sm font-bold text-white hover:bg-blue-800">
+              {authMode === "signup" ? "Create Org Account & Enter" : "Login to Portal"}
+            </button>
+          </form>
+        </div>
+      )}
     </div>
   );
 }
