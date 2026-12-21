@@ -26,33 +26,35 @@ const CLIENTS_LIST = [
 
 const BOARD_DIRECTORS = [
   {
-    name: "Vijay Kumar Mishra",
-    role: "Managing Director · Business Strategy & Enterprise Accounts",
+    name: "Vijay Mishra",
+    role: "Director · Business Strategy & Enterprise Accounts",
     focus: "Enterprise Client Acquisitions, Strategic Partnerships & Business Expansion",
+  },
+    {
+    name: "Rakesh Thakran",
+    role: "Director – Corporate Governance & Capital Strategy",
+    focus: "Institutional Governance, Capital Planning & Long-Term Growth Advisory",
   },
   {
     name: "Baldev",
     role: "Director – Fleet Compliance & Asset Governance",
     focus: "Statutory Fleet Compliance, Asset Readiness & Pan-India Roadworthiness Standards",
   },
-  {
-    name: "Rakesh",
-    role: "Director – Corporate Governance & Capital Strategy",
-    focus: "Institutional Governance, Capital Planning & Long-Term Growth Advisory",
-  },
+
 ];
 
 const CORE_LEADERSHIP = [
+   {
+    name: "Sagar Thakran",
+    role: "Finance, Payroll & Disbursement Lead",
+    focus: "Driver & Staff Payroll Governance, Vendor Disbursements & Cashflow Settlement",
+  },
   {
     name: "Harshit Dixit",
     role: "Head of Business Analytics, Billing & Digital Systems",
     focus: "Final Billing & Reconciliation, MIS Automation & Enterprise TMS Architecture",
   },
-  {
-    name: "Sagar",
-    role: "Finance, Payroll & Disbursement Lead",
-    focus: "Driver & Staff Payroll Governance, Vendor Disbursements & Cashflow Settlement",
-  },
+ 
 ];
 
 const OPS_TEAM = [
@@ -62,15 +64,21 @@ const OPS_TEAM = [
     focus: "Driver Allocation, Duty Rostering & On-Time Vehicle Placement",
   },
   {
-    name: "Gaurav Singh",
+    name: "Akash Mishra",
+    role: "Fleet Placement & Driver Operations Executive",
+    focus: "Driver Allocation, Duty Rostering & POD Closure",
+  },
+    {
+    name: "Raj",
     role: "Dispatch & MIS Operations Executive",
     focus: "Daily Vehicle Placement, Trip Logs & Operational MIS Reporting",
   },
   {
-    name: "Akash Mishra",
-    role: "Hub Operations Executive",
-    focus: "Loading Supervision, Transit Coordination & POD Closure",
+    name: "Gaurav Singh",
+    role: "Dispatch & MIS Operations Executive",
+    focus: "Daily Vehicle Placement, Trip Logs & Operational MIS Reporting",
   },
+  
 ];
 
 function ClientLogoCard({ client }) {
@@ -529,7 +537,7 @@ export default function App() {
             <img
               src="/logo.png"
               alt="NexaVault Logistics"
-              className="h-20 w-auto max-w-[220px] object-contain sm:h-16"
+              className="h-16 sm:h-16 w-auto max-w-[180px] shrink-0 object-contain"
             />
             <div>
               <div className="text-xl font-extrabold tracking-tight text-slate-900 sm:text-2xl">
@@ -544,7 +552,7 @@ export default function App() {
           {!staffUser ? (
             <nav className="flex flex-wrap items-center gap-6 text-sm font-semibold text-slate-700">
               <a href="#top" className="hover:text-blue-700">Home</a>
-              <a href="#vision" className="hover:text-blue-700">About & Vision</a>
+              <a href="#vision" className="hover:text-blue-700">About</a>
               <a href="#clients" className="hover:text-blue-700">Clients</a>
               <a href="#team" className="hover:text-blue-700">Leadership</a>
               <a href="#contact" className="hover:text-blue-700">Contact</a>
@@ -830,7 +838,7 @@ export default function App() {
                     Enterprise Freight & Linehaul Logistics Built for Reliability
                   </h1>
                   <p className="text-lg leading-relaxed text-slate-200">
-                    NexaVault Logistics powers dedicated and on-demand FTL transportation (20ft, 22ft & multi-axle fleets) for India’s leading e-commerce, retail, and automotive enterprises—backed by transparent MIS and GST-compliant billing.
+                    NexaVault Logistics powers dedicated and on-demand FTL transportation (20ft, 22ft & multi-axle fleets) for India’s leading e-commerce, retail, and automotive enterprises.
                   </p>
                   <div className="flex flex-wrap gap-4 pt-2">
                     <a
@@ -854,7 +862,6 @@ export default function App() {
                     ["500+", "Active Fleet Capacity"],
                     ["20ft & 22ft", "Core Container Specs"],
                     ["Pan-India", "Hub-to-Hub Corridors"],
-                    ["100%", "Cost-Center MIS & GST"],
                   ].map(([stat, label]) => (
                     <div
                       key={label}
